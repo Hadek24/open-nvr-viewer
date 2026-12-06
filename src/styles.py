@@ -400,3 +400,118 @@ local_user_combo_style = """
         border: 1px solid #999999;
     }
 """
+
+
+"""
+#####################################
+# Login Window                      #
+#####################################
+"""
+# Authentication dialogs: share the main window's dark GitHub-inspired palette.
+auth_dialog_style = """
+    QDialog {
+        background-color: #0D1117;
+        color: #E6EDF3;
+        border: 1px solid #30363D;
+    }
+    QWidget#auth_title_bar {
+        background-color: #161B22;
+        border-bottom: 1px solid #30363D;
+    }
+    QLabel#auth_title_label {
+        color: #E6EDF3;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    QPushButton#auth_title_button {
+        background-color: transparent;
+        color: #B8C2CC;
+        border: none;
+        font-size: 18px;
+        font-weight: 600;
+    }
+    QPushButton#auth_title_button:hover {
+        background-color: #21262D;
+        color: #FFFFFF;
+    }
+    QPushButton#auth_close_button {
+        background-color: transparent;
+        color: #F85149;
+        border: none;
+        font-size: 20px;
+        font-weight: 600;
+    }
+    QPushButton#auth_close_button:hover {
+        background-color: #F85149;
+        color: #FFFFFF;
+    }
+    QWidget#auth_brand_panel {
+        background-color: #161B22;
+        border-right: 1px solid #30363D;
+        min-width: 230px;
+        max-width: 230px;
+    }
+    QLabel#auth_logo { min-height: 180px; }
+    QLabel#auth_brand_title {
+        color: #E6EDF3;
+        font-size: 19px;
+        font-weight: 600;
+    }
+    QLabel#auth_brand_subtitle {
+        color: #8B949E;
+        font-size: 11px;
+    }
+    QWidget#auth_content_panel { background-color: #0D1117; }
+    QLabel {
+        color: #E6EDF3;
+    } 
+    QLabel#auth_heading {
+        color: #E6EDF3;
+        font-size: 22px;
+        font-weight: 600;
+    }
+    QLabel#auth_description {
+        color: #8B949E;
+        font-size: 12px;
+    }
+    QFormLayout QLabel {
+        color: #C9D1D9;
+        font-size: 12px;
+    }
+    QLineEdit {
+        background-color: #161B22;
+        color: #E6EDF3;
+        border: 1px solid #30363D;
+        border-radius: 5px;
+        padding: 9px 10px;
+        selection-background-color: #1F6FEB;
+        min-height: 20px;
+    }
+    QLineEdit:focus { border: 1px solid #1F6FEB; }
+    QPushButton#auth_primary_button, QPushButton#auth_secondary_button {
+        min-width: 92px;
+        padding: 8px 14px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    QPushButton#auth_primary_button {
+        background-color: #238636;
+        color: #FFFFFF;
+        border: 1px solid #2EA043;
+    }
+    QPushButton#auth_primary_button:hover { background-color: #2EA043; }
+    QPushButton#auth_secondary_button {
+        background-color: #21262D;
+        color: #C9D1D9;
+        border: 1px solid #30363D;
+    }
+    QPushButton#auth_secondary_button:hover {
+        background-color: #30363D;
+        border-color: #8B949E;
+    }
+    QLabel#auth_error_label {
+        color: #F85149;
+        font-size: 11px;
+    }
+"""

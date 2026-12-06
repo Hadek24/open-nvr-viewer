@@ -45,10 +45,11 @@ from src.styles import (
 class UserDetailsDialog(QDialog):
     """Dialog for adding or editing a local user."""
 
-    def __init__(self, user=None, parent=None):
+    def __init__(self, user=None, parent=None, save_callback=None):
         super().__init__(parent)
 
         self.user = user or {}
+        self.save_callback = save_callback
 
         self.setWindowTitle(
             "Edit User" if user else "Add User"
@@ -218,6 +219,29 @@ class UserDetailsDialog(QDialog):
                     self,
                     "Password Mismatch",
                     "Passwords do not match."
+                )
+                return
+
+        if self.save_callback is not None:
+            try:
+                self.save_callback(
+                    self.get_user_data(),
+                    self.get_password()
+                )
+
+            except (ValueError, PermissionError) as error:
+                QMessageBox.warning(
+                    self,
+                    "User Creation Error",
+                    str(error)
+                )
+                return
+
+            except OSError as error:
+                QMessageBox.critical(
+                    self,
+                    "User Storage Error",
+                    f"Could not save the user:\n{error}"
                 )
                 return
 
@@ -483,37 +507,24 @@ class LocalUsersSection(QWidget):
             )
             return
 
-        dialog = UserDetailsDialog(parent=self)
+        def save_new_user(user, password):
+            self.user_manager.add_user(
+                actor_id=self.actor_id,
+                username=user["username"],
+                password=password,
+                role=user["role"],
+                assigned_profile=user["profile"],
+                enabled=not user["disabled"],
+            )
 
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            user = dialog.get_user_data()
-            password = dialog.get_password()
+            self.load_users_from_manager()
 
-            try:
-                self.user_manager.add_user(
-                    actor_id=self.actor_id,
-                    username=user["username"],
-                    password=password,
-                    role=user["role"],
-                    assigned_profile=user["profile"],
-                    enabled=not user["disabled"],
-                )
+        dialog = UserDetailsDialog(
+            parent=self,
+            save_callback=save_new_user
+        )
 
-                self.load_users_from_manager()
-
-            except (ValueError, PermissionError) as error:
-                QMessageBox.warning(
-                    self,
-                    "User Creation Error",
-                    str(error)
-                )
-
-            except OSError as error:
-                QMessageBox.critical(
-                    self,
-                    "User Storage Error",
-                    f"Could not save the user:\n{error}"
-                )
+        dialog.exec()
 
     def edit_user(self):
         """Open the dialog to edit the selected user."""

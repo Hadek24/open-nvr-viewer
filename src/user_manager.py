@@ -339,32 +339,55 @@ class UserManager:
             "enabled": True,
         }
 
-    def authenticate(self, username, password):
-        """Authenticate a local account and return a safe session record."""
+    def authenticate_with_status(self, username, password):
+        """Authenticate a local account and report the failure reason."""
+
         if not isinstance(username, str) or not isinstance(password, str):
-            return None
+            return None, "invalid_credentials"
 
         data = self.load_users()
+
         match = next(
-            ((name, user) for name, user in data["users"].items()
-             if name.casefold() == username.strip().casefold()),
+            (
+                (name, user)
+                for name, user in data["users"].items()
+                if name.casefold() == username.strip().casefold()
+            ),
             None,
         )
+
         if match is None:
-            return None
+            return None, "invalid_credentials"
 
         stored_username, user = match
-        if not user.get("enabled", False):
-            return None
-        if not self.verify_password(password, user.get("password_hash", "")):
-            return None
 
-        return {
+        if not user.get("enabled", False):
+            return None, "disabled"
+
+        if not self.verify_password(
+            password,
+            user.get("password_hash", "")
+        ):
+            return None, "invalid_credentials"
+
+        session = {
             "id": user["id"],
             "username": stored_username,
             "role": user["role"],
             "assigned_profile": user["assigned_profile"],
         }
+
+        return session, "authenticated"
+
+    def authenticate(self, username, password):
+        """Backward-compatible authentication method."""
+
+        session, status = self.authenticate_with_status(
+            username,
+            password
+        )
+
+        return session
 
     def list_users(self):
         data = self.load_users()
