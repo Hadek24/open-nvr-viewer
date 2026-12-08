@@ -362,45 +362,151 @@ rtsp_template_table_style = """
     }
 """ 
 
+# Application: Shared dialog style
+application_dialog_style = """
+    QDialog {
+        background-color: #1C2128;
+        color: #E6EDF3;
+    }
+
+    QLabel {
+        color: #B8C2CC;
+        font-size: 13px;
+        background: transparent;
+    }
+
+    QCheckBox {
+        color: #E6EDF3;
+        spacing: 8px;
+    }
+
+    QCheckBox::indicator {
+        width: 16px;
+        height: 16px;
+    }
+
+    QCheckBox::indicator:unchecked {
+        background-color: #161B22;
+        border: 1px solid #484F58;
+        border-radius: 3px;
+    }
+
+    QCheckBox::indicator:checked {
+        background-color: #238636;
+        border: 1px solid #2EA043;
+        border-radius: 3px;
+    }
+
+    QDialogButtonBox QPushButton {
+        color: white;
+        font-size: 13px;
+        font-weight: bold;
+        padding: 6px 12px;
+        border: 1px solid #666666;
+        border-radius: 4px;
+        background-color: #333333;
+        min-width: 75px;
+    }
+
+    QDialogButtonBox QPushButton:hover {
+        background-color: #444444;
+        border: 1px solid #888888;
+    }
+
+    QDialogButtonBox QPushButton:pressed {
+        background-color: #555555;
+    }
+
+    QDialog {
+        border: 1px solid #30363D;
+    }
+
+    QWidget#app_dialog_title_bar {
+        background-color: #161B22;
+        border-bottom: 1px solid #30363D;
+    }
+
+    QLabel#app_dialog_title {
+        color: #E6EDF3;
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    QPushButton#app_dialog_close_button {
+        background-color: transparent;
+        color: #F85149;
+        border: none;
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    QPushButton#app_dialog_close_button:hover {
+        background-color: #F85149;
+        color: #FFFFFF;
+    }
+"""
+
 # Configuration tab: Local users template table
 local_user_field_style = """
     QLineEdit {
-        color: #000000;
-        font-size: 14px;
-        padding: 5px 8px;
-        border: 1px solid #999999;
+        color: white;
+        font-size: 13px;
+        padding: 7px 9px;
+        border: 1px solid #666666;
         border-radius: 4px;
-        background-color: #FFFFFF;
+        background-color: #333333;
+        selection-background-color: #1F6FEB;
+        selection-color: #FFFFFF;
     }
 
     QLineEdit:focus {
-        border: 1px solid #555555;
+        border: 1px solid #888888;
+    }
+
+    QLineEdit:disabled {
+        color: #6E7681;
+        background-color: #21262D;
     }
 """
 
 local_user_combo_style = """
     QComboBox {
-        color: #000000;
-        font-size: 14px;
-        padding: 5px 8px;
-        border: 1px solid #999999;
+        color: white;
+        font-size: 13px;
+        padding: 7px 9px;
+        border: 1px solid #666666;
         border-radius: 4px;
-        background-color: #FFFFFF;
+        background-color: #333333;
+        combobox-popup: 0;
+    }
+
+    QComboBox:hover {
+        border-color: #8B949E;
     }
 
     QComboBox:focus {
-        border: 1px solid #555555;
+        border: 1px solid #888888;
+    }
+
+    QComboBox:disabled {
+        color: #6E7681;
+        background-color: #21262D;
+    }
+
+    QComboBoxPrivateContainer {
+        background-color: #333333;
+        border: 1px solid #666666;
     }
 
     QComboBox QAbstractItemView {
-        color: #000000;
-        background-color: #FFFFFF;
-        selection-color: #000000;
-        selection-background-color: #D9E2F0;
-        border: 1px solid #999999;
+        color: white;
+        background-color: #333333;
+        border: none;
+        outline: none;
+        selection-color: #FFFFFF;
+        selection-background-color: #555555;
     }
 """
-
 
 """
 #####################################

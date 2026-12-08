@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
+    QFrame,
     QPushButton,
     QLineEdit,
     QComboBox,
@@ -20,16 +21,20 @@ from PyQt6.QtWidgets import (
     QDialog,
     QFormLayout,
     QDialogButtonBox,
-    QMessageBox,
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QAbstractItemView,
     QHeaderView,
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QPoint
 from src.config import get_profiles
 from src.user_manager import UserManager
+from src.dialogs import (
+    DialogTitleBar,
+    show_message,
+    ask_yes_no,
+)
 from src.styles import (
     configuration_action_button_style,
     configuration_scroll_area_style,
@@ -40,6 +45,7 @@ from src.styles import (
     rtsp_template_table_style,
     local_user_field_style,
     local_user_combo_style,
+    application_dialog_style,
 )
 
 class UserDetailsDialog(QDialog):
@@ -48,16 +54,52 @@ class UserDetailsDialog(QDialog):
     def __init__(self, user=None, parent=None, save_callback=None):
         super().__init__(parent)
 
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.FramelessWindowHint
+        )
+
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_StyledBackground,
+            True
+        )
+
         self.user = user or {}
         self.save_callback = save_callback
 
-        self.setWindowTitle(
-            "Edit User" if user else "Add User"
-        )
+        dialog_title = "Edit User" if user else "Add User"
+
+        self.setWindowTitle(dialog_title)
         self.setMinimumWidth(420)
 
+        self.setStyleSheet(application_dialog_style)
+
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+
+        self.title_bar = DialogTitleBar(
+            self,
+            dialog_title
+        )
+
+        layout.addWidget(self.title_bar)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(22, 22, 22, 22)
+        content_layout.setSpacing(18)
+
+        layout.addWidget(content)
+
+        layout = content_layout
+        
+        layout.setContentsMargins(22, 22, 22, 22)
+        layout.setSpacing(18)
+
         form_layout = QFormLayout()
+        form_layout.setHorizontalSpacing(16)
+        form_layout.setVerticalSpacing(14)
 
         # Username
         self.username_field = QLineEdit()
@@ -113,6 +155,14 @@ class UserDetailsDialog(QDialog):
             "Viewer",
         ])
 
+        self.role_combo.view().setFrameShape(
+            QFrame.Shape.NoFrame
+        )
+        self.role_combo.view().setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.role_combo.setMaxVisibleItems(8)
+
         if user:
             self.role_combo.setCurrentText(user["role"])
 
@@ -123,6 +173,14 @@ class UserDetailsDialog(QDialog):
         self.profile_combo.setStyleSheet(
             local_user_combo_style
         )
+
+        self.profile_combo.view().setFrameShape(
+            QFrame.Shape.NoFrame
+        )
+        self.profile_combo.view().setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.profile_combo.setMaxVisibleItems(8)
 
         profiles = get_profiles()
 
@@ -190,7 +248,7 @@ class UserDetailsDialog(QDialog):
         confirm_password = self.confirm_password_field.text()
 
         if not username:
-            QMessageBox.warning(
+            show_message(
                 self,
                 "Invalid User",
                 "Username is required."
@@ -198,7 +256,7 @@ class UserDetailsDialog(QDialog):
             return
 
         if not self.user and not password:
-            QMessageBox.warning(
+            show_message(
                 self,
                 "Invalid Password",
                 "Password is required."
@@ -206,7 +264,7 @@ class UserDetailsDialog(QDialog):
             return
 
         if password and len(password) < 8:
-            QMessageBox.warning(
+            show_message(
                 self,
                 "Invalid Password",
                 "Password must contain at least 8 characters."
@@ -215,7 +273,7 @@ class UserDetailsDialog(QDialog):
 
         if password or confirm_password:
             if password != confirm_password:
-                QMessageBox.warning(
+                show_message(
                     self,
                     "Password Mismatch",
                     "Passwords do not match."
@@ -230,7 +288,7 @@ class UserDetailsDialog(QDialog):
                 )
 
             except (ValueError, PermissionError) as error:
-                QMessageBox.warning(
+                show_message(
                     self,
                     "User Creation Error",
                     str(error)
@@ -238,7 +296,7 @@ class UserDetailsDialog(QDialog):
                 return
 
             except OSError as error:
-                QMessageBox.critical(
+                show_message(
                     self,
                     "User Storage Error",
                     f"Could not save the user:\n{error}"
@@ -473,7 +531,7 @@ class LocalUsersSection(QWidget):
                 })
 
         except (OSError, ValueError) as error:
-            QMessageBox.critical(
+            show_message(
                 self,
                 "User Loading Error",
                 f"Could not load local users:\n{error}"
@@ -487,7 +545,7 @@ class LocalUsersSection(QWidget):
         row = self.users_table.currentRow()
 
         if row < 0:
-            QMessageBox.information(
+            show_message(
                 self,
                 "Select User",
                 "Please select a user first."
@@ -500,7 +558,7 @@ class LocalUsersSection(QWidget):
         """Open the dialog to add a user."""
 
         if not get_profiles():
-            QMessageBox.information(
+            show_message(
                 self,
                 "NVR profile required",
                 "Create an NVR profile before adding local users.",
@@ -559,14 +617,14 @@ class LocalUsersSection(QWidget):
                 self.load_users_from_manager()
 
             except (ValueError, PermissionError) as error:
-                QMessageBox.warning(
+                show_message(
                     self,
                     "User Update Error",
                     str(error)
                 )
 
             except OSError as error:
-                QMessageBox.critical(
+                show_message(
                     self,
                     "User Storage Error",
                     f"Could not update the user:\n{error}"
@@ -582,29 +640,24 @@ class LocalUsersSection(QWidget):
 
         username = self.users[index]["username"]
 
-        confirmation = QMessageBox.question(
+        if ask_yes_no(
             self,
             "Delete User",
             f"Are you sure you want to delete '{username}'?",
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-
-        if confirmation == QMessageBox.StandardButton.Yes:
+        ):
             try:
                 self.user_manager.delete_user(self.actor_id, username)
                 self.load_users_from_manager()
 
             except (ValueError, PermissionError) as error:
-                QMessageBox.warning(
+                show_message(
                     self,
                     "User Deletion Error",
                     str(error)
                 )
 
             except OSError as error:
-                QMessageBox.critical(
+                show_message(
                     self,
                     "User Storage Error",
                     f"Could not delete the user:\n{error}"
