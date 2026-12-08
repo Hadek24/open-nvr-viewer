@@ -80,10 +80,6 @@ class ConfigurationTab(QWidget):
         self.profiles_button = QPushButton("Profiles")
         self.rtsp_button = QPushButton("RTSP")
         self.local_users_button = QPushButton("Local Users")
-        self.option2_button = QPushButton("TSHOOT")
-        self.option3_button = QPushButton("CAMARAS")
-        self.option4_button = QPushButton("UPGRADE")
-        self.option5_button = QPushButton("LOGS")
 
         # Aplicar estilo común a los botones
         navigation_buttons = [
@@ -91,10 +87,6 @@ class ConfigurationTab(QWidget):
             self.profiles_button,
             self.rtsp_button,
             self.local_users_button,
-            self.option2_button,
-            self.option3_button,
-            self.option4_button,
-            self.option5_button,
         ]
 
         for button in navigation_buttons:

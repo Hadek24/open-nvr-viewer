@@ -5,6 +5,7 @@
 
 # GUI framework
 PyQt6
+PyQt6-QtSvg
 
 # System monitoring
 psutil

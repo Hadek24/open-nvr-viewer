@@ -1,7 +1,6 @@
 from src.config import (
     load_config,
     get_default_profile,
-    get_active_profile,
     load_raw_config,
     save_raw_config,
     remove_legacy_grid_settings,
@@ -32,67 +31,108 @@ class MainWindow(QMainWindow):
         self.username = self.session_user["username"]
         self.role = self.session_user["role"]
 
-        # Each non-Superadmin account uses its assigned NVR profile.
-        # Superadmin has no assigned profile by design, so it uses the
-        # globally selected profile when one is configured.
+
+        # ---------------------------------------------------------
+        # Profile handling
+        # ---------------------------------------------------------
+
+        raw_config = load_raw_config()
+        profiles = (
+            raw_config.get("profiles", {})
+            if isinstance(raw_config, dict)
+            else {}
+        )
+
         if self.role == "Superadmin":
-            self.profile_id = get_active_profile()
+            # Superadmin is global and does not use an NVR profile.
+            self.profile_id = None
+            self.config = None
+
         else:
             self.profile_id = self.session_user.get("assigned_profile")
 
-        raw_config = load_raw_config()
-        profiles = raw_config.get("profiles", {}) if isinstance(raw_config, dict) else {}
-        if not self.profile_id or self.profile_id not in profiles:
-            self.profile_id = next(iter(profiles), None)
+            # Preserve the existing fallback for regular accounts.
+            if not self.profile_id or self.profile_id not in profiles:
+                self.profile_id = next(iter(profiles), None)
 
-        self.config = load_config(self.profile_id) if self.profile_id else None
-        if self.config is None:
-            self.config = get_default_profile()
-            self.config["name"] = "--"
-            self.profile_id = self.profile_id or "nvr-principal"
+            self.config = (
+                load_config(self.profile_id)
+                if self.profile_id
+                else None
+            )
 
-        # Migrate any remaining legacy grid settings for this authenticated UUID
-        # before removing them from config.json. Existing status entries win.
-        if isinstance(raw_config, dict):
-            StatusManager().migrate_legacy_grid_state(self.user_id, raw_config)
-            if remove_legacy_grid_settings(raw_config):
-                save_raw_config(raw_config)
+            if self.config is None:
+                self.config = get_default_profile()
+                self.config["name"] = "--"
+                self.profile_id = self.profile_id or "nvr-principal"
 
-        self.config.pop("LAST_GRID_SIZE", None)
-        self.config.pop("GRID_MAPPINGS", None)
+            # Migrate legacy grid state only for accounts that use cameras.
+            if isinstance(raw_config, dict):
+                StatusManager().migrate_legacy_grid_state(
+                    self.user_id,
+                    raw_config
+                )
+
+                if remove_legacy_grid_settings(raw_config):
+                    save_raw_config(raw_config)
+
+            self.config.pop("LAST_GRID_SIZE", None)
+            self.config.pop("GRID_MAPPINGS", None)
+
+        # ---------------------------------------------------------
+        # Main window layout
+        # ---------------------------------------------------------
+
         self.central_widget = QWidget()
         self.setCentralWidget(self.central_widget)
+
         self.main_layout = QVBoxLayout(self.central_widget)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.setSpacing(0)
-        
+
         self.title_bar = TitleBar(self)
         self.main_layout.addWidget(self.title_bar)
         self.main_layout.addSpacing(6)
-        
+
         self.tabs = QTabWidget()
         self.main_layout.addWidget(self.tabs)
-        self.main_view = MainViewTab(
+
+        # Viewer and Administrator can access Main View.
+        if self.role != "Superadmin":
+            self.main_view = MainViewTab(
+                self.config,
+                self.user_id,
+                self.profile_id,
+            )
+            self.tabs.addTab(self.main_view, "Main View")
+
+        # Viewer and Administrator can access Playback.
+        if self.role in ("Viewer", "Administrator"):
+            self.playback_view = QWidget()
+            self.playback_layout = QVBoxLayout(self.playback_view)
+            self.tabs.addTab(self.playback_view, "Playback")
+
+        # Only Administrator and Superadmin can access Configuration.
+        if self.role in ("Administrator", "Superadmin"):
+            self.configuration_view = ConfigurationTab(self.user_id)
+            self.tabs.addTab(self.configuration_view, "Configuration")
+
+        # Status bar. Superadmin intentionally has no active profile.
+        self.status_bar = StatusBar(
             self.config,
-            self.user_id,
-            self.profile_id,
-        ) # Pestaña "Main View"
-        self.tabs.addTab(self.main_view, "Main View")
-        self.playback_view = QWidget() #Pestaña "Playback"
-        self.tabs.addTab(self.playback_view, "Playback")
-        self.playback_layout = QVBoxLayout(self.playback_view)
-        self.configuration_view = ConfigurationTab(self.user_id) #Pestaña "Configuration"
-        self.tabs.addTab(self.configuration_view, "Configuration")
-        self.status_bar = StatusBar(self.config, self.username, self) #Barra de status
+            self.username,
+            self
+        )
         self.main_layout.addWidget(self.status_bar)
 
-        self.setStyleSheet(main_windows_style) #Encargando de insertar estilos a la APP
+        self.setStyleSheet(main_windows_style)
 
     def logout(self):
         """Stop the current session and return to the local login screen."""
         from src.auth_dialogs import LoginDialog
 
-        self.main_view.stop_all_streams()
+        if hasattr(self, "main_view"):
+            self.main_view.stop_all_streams()
         self.hide()
         dialog = LoginDialog(UserManager())
         if dialog.exec():

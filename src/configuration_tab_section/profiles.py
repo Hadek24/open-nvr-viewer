@@ -302,36 +302,9 @@ class ProfilesSection(QWidget):
         self.separator_3.setFixedHeight(1)
         self.separator_3.setStyleSheet(configuration_separator_style)
 
-        self.profile_management_title = QLabel("Manage Connection Profiles")
-        self.profile_management_title.setStyleSheet(configuration_subsection_title_style)
-
         self.right_layout.addSpacing(12)
         self.right_layout.addWidget(self.separator_3)
         self.right_layout.addSpacing(8)
-        self.right_layout.addWidget(self.profile_management_title)
-
-        # Active profile selector
-        self.active_profile_layout = QHBoxLayout()
-
-        self.active_profile_label = QLabel("Active Profile:")
-        self.active_profile_label.setFixedWidth(190)
-        self.active_profile_label.setStyleSheet(configuration_field_label_style)
-
-        self.active_profile_combo = QComboBox()
-        self.active_profile_combo.setFixedWidth(250)
-
-        self.activate_profile_button = QPushButton("Activate")
-        self.activate_profile_button.clicked.connect(self.activate_profile)
-        self.activate_profile_button.setFixedWidth(100)
-        self.activate_profile_button.setStyleSheet(configuration_action_button_style)
-
-        self.active_profile_layout.addWidget(self.active_profile_label)
-        self.active_profile_layout.addWidget(self.active_profile_combo)
-        self.active_profile_layout.addSpacing(10)
-        self.active_profile_layout.addWidget(self.activate_profile_button)
-        self.active_profile_layout.addStretch()
-
-        self.right_layout.addLayout(self.active_profile_layout)
 
         # Profile list
         self.profile_list_title = QLabel("Profile Management")
@@ -398,33 +371,19 @@ class ProfilesSection(QWidget):
         self.rtsp_template_combo.blockSignals(False)
 
     def load_profiles(self):
-        """Load available profiles into the profile selection controls."""
+        """Load available profiles into the profile list."""
         profiles = get_profiles()
-        active_profile = get_active_profile()
 
-        self.active_profile_combo.clear()
         self.profile_list.clear()
 
         for profile_id, profile in profiles.items():
             profile_name = profile.get("name", profile_id)
-
-            self.active_profile_combo.addItem(
-                profile_name,
-                profile_id,
-            )
 
             self.profile_list.addItem(profile_name)
             item = self.profile_list.item(
                 self.profile_list.count() - 1
             )
             item.setData(Qt.ItemDataRole.UserRole, profile_id)
-
-        # Select the active profile when it exists in the combo box.
-        if active_profile:
-            index = self.active_profile_combo.findData(active_profile)
-
-            if index >= 0:
-                self.active_profile_combo.setCurrentIndex(index)
 
     # -----------------------------------------------------------------
     # Edit connection profiles

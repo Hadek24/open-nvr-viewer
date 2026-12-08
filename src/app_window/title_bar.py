@@ -1,7 +1,26 @@
-from PyQt6.QtCore import Qt, QPoint
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtCore import Qt, QPoint, QSize
+from PyQt6.QtGui import QPixmap, QIcon
 from PyQt6.QtWidgets import QWidget, QGridLayout, QLabel, QHBoxLayout, QPushButton
 from src.app_window.resource_utils import resource_path
+
+class LogoutButton(QPushButton):
+    def __init__(self, normal_icon, hover_icon, parent=None):
+        super().__init__("Logout", parent)
+
+        self.normal_icon = normal_icon
+        self.hover_icon = hover_icon
+
+        self.setIcon(self.normal_icon)
+        self.setIconSize(QSize(16, 16))
+        self.setStyleSheet("font-size: 13px;")
+
+    def enterEvent(self, event):
+        self.setIcon(self.hover_icon)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.setIcon(self.normal_icon)
+        super().leaveEvent(event)
 
 class TitleBar(QWidget):
     def __init__(self, parent):
@@ -42,7 +61,11 @@ class TitleBar(QWidget):
         buttons_layout = QHBoxLayout()
         buttons_layout.setSpacing(4)
 
-        self.logout_button = QPushButton("Logout")
+        self.logout_button = LogoutButton(
+            QIcon(resource_path("resources/log-out.svg")),
+            QIcon(resource_path("resources/log-out-hover.svg"))
+        )
+
         self.minimize_button = QPushButton("−")
         self.maximize_button = QPushButton("□")
         self.close_button = QPushButton("×")
@@ -51,7 +74,7 @@ class TitleBar(QWidget):
         self.maximize_button.setObjectName("title_button")
         self.close_button.setObjectName("close_button")
         self.logout_button.setObjectName("title_button")
-        self.logout_button.setFixedSize(64, 28)
+        self.logout_button.setFixedSize(76, 28)
         self.logout_button.clicked.connect(self.parent_window.logout)
 
         self.minimize_button.clicked.connect(self.parent_window.showMinimized)

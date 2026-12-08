@@ -29,6 +29,10 @@ class StatusBar(QWidget):
         self.active_profile_label = QLabel(f"Active Profile: {profile_name}")
         self.active_profile_label.setObjectName("active_profile_label")
         self.active_profile_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        
+        self.separator_label = QLabel("/")
+        self.separator_label.setObjectName("active_profile_label")
+        self.separator_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
         self.active_user_label = QLabel(f"Active User: {username}")
         self.active_user_label.setObjectName("active_profile_label")
@@ -50,6 +54,7 @@ class StatusBar(QWidget):
         layout.addStretch()
 
         layout.addWidget(self.active_profile_label)
+        layout.addWidget(self.separator_label)
         layout.addWidget(self.active_user_label)
 
         layout.addStretch()
