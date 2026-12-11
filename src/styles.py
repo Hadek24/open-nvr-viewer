@@ -365,19 +365,32 @@ rtsp_template_table_style = """
 # Application: Shared dialog style
 application_dialog_style = """
     QDialog {
-        background-color: #1C2128;
+        background-color: #222831;
         color: #E6EDF3;
+        border: 1px solid #3A424D;
     }
 
     QLabel {
-        color: #B8C2CC;
+        color: #E6EDF3;
         font-size: 13px;
+        font-weight: 500;
+        background: transparent;
+    }
+
+    QLabel#app_dialog_message {
+        color: #E6EDF3;
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    QLabel#app_dialog_icon {
         background: transparent;
     }
 
     QCheckBox {
         color: #E6EDF3;
         spacing: 8px;
+        font-weight: 500;
     }
 
     QCheckBox::indicator {
@@ -398,7 +411,7 @@ application_dialog_style = """
     }
 
     QDialogButtonBox QPushButton {
-        color: white;
+        color: #F0F3F6;
         font-size: 13px;
         font-weight: bold;
         padding: 6px 12px;
@@ -417,19 +430,15 @@ application_dialog_style = """
         background-color: #555555;
     }
 
-    QDialog {
-        border: 1px solid #30363D;
-    }
-
     QWidget#app_dialog_title_bar {
-        background-color: #161B22;
-        border-bottom: 1px solid #30363D;
+        background-color: #1B222B;
+        border-bottom: 1px solid #3A424D;
     }
 
     QLabel#app_dialog_title {
-        color: #E6EDF3;
+        color: #F0F3F6;
         font-size: 13px;
-        font-weight: 500;
+        font-weight: 600;
     }
 
     QPushButton#app_dialog_close_button {

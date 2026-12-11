@@ -12,11 +12,8 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QMessageBox,
     QScrollArea,
     QFileDialog,
-    QInputDialog,
-    QLineEdit,
 )
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -32,6 +29,15 @@ from src.config import (
     get_nvr_password,
     get_nvr_password_for_backup,
     set_nvr_password,
+)
+
+from src.dialogs import (
+    show_info,
+    show_warning,    
+    show_error,
+    ask_yes_no,
+    ask_ok_cancel,
+    ask_password,
 )
 
 from src.styles import (
@@ -212,7 +218,7 @@ class ConfigFileSection(QWidget):
     def generate_config_file(self):
         """Create the configuration file if it does not already exist."""
         if os.path.exists(get_config_path()):
-            QMessageBox.information(
+            show_info(
                 self,
                 "Configuration File",
                 "The configuration file already exists.",
@@ -221,7 +227,7 @@ class ConfigFileSection(QWidget):
 
         create_config()
         self.update_config_status()
-        QMessageBox.information(
+        show_info(
             self,
             "Configuration File",
             "The configuration file was created successfully.",
@@ -229,32 +235,30 @@ class ConfigFileSection(QWidget):
 
     def delete_config_file(self):
         """Confirm and delete the configuration file, then restart."""
-        reply = QMessageBox.warning(
+        confirmed = ask_ok_cancel(
             self,
             "Delete Configuration",
             "Are you sure?\n\n"
             "This will delete all profile configuration information. "
             "This action cannot be undone",
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
+            message_type="warning",
         )
 
-        if reply != QMessageBox.StandardButton.Ok:
+        if not confirmed:
             return
 
         if not delete_config():
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Error",
                 "The configuration could not be deleted.",
             )
             return
 
-        QMessageBox.information(
+        show_info(
             self,
             "Restart Required",
             "The application needs to restart.",
-            QMessageBox.StandardButton.Ok,
         )
         os.execv(sys.executable, [sys.executable] + sys.argv)
 
@@ -319,7 +323,7 @@ class ConfigFileSection(QWidget):
                 raise ValueError("The backup encryption data is invalid.")
 
         except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Import Configuration",
                 f"The backup file could not be read:\n{error}",
@@ -327,11 +331,10 @@ class ConfigFileSection(QWidget):
             return
 
         # Ask for the master password.
-        password, ok = QInputDialog.getText(
+        password, ok = ask_password(
             self,
             "Unlock Backup",
             "Enter the backup master password:",
-            QLineEdit.EchoMode.Password,
         )
 
         if not ok:
@@ -404,7 +407,7 @@ class ConfigFileSection(QWidget):
                 )
 
         except InvalidTag:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Import Configuration",
                 "The master password is incorrect or the backup has been modified.",
@@ -418,7 +421,7 @@ class ConfigFileSection(QWidget):
             TypeError,
             ValueError,
         ) as error:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Import Configuration",
                 f"The backup contents are invalid:\n{error}",
@@ -426,7 +429,7 @@ class ConfigFileSection(QWidget):
             return
 
         # Confirm before restoring the backup.
-        answer = QMessageBox.question(
+        confirmed = ask_yes_no(
             self,
             "Restore Configuration",
             "The backup is valid and contains "
@@ -434,12 +437,9 @@ class ConfigFileSection(QWidget):
             "Restoring it will replace the current configuration "
             "and update the saved profile passwords.\n\n"
             "Do you want to continue?",
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
         )
 
-        if answer != QMessageBox.StandardButton.Yes:
+        if not confirmed:
             return
 
         try:
@@ -477,7 +477,7 @@ class ConfigFileSection(QWidget):
                     os.remove(temp_path)
 
         except Exception as error:
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Restore Configuration",
                 "The configuration could not be fully restored.\n\n"
@@ -487,7 +487,7 @@ class ConfigFileSection(QWidget):
             )
             return
 
-        QMessageBox.information(
+        show_info(
             self,
             "Restore Configuration",
             f"The backup was restored successfully.\n\n"
@@ -507,7 +507,7 @@ class ConfigFileSection(QWidget):
         config = load_raw_config()
 
         if not isinstance(config, dict):
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Export Configuration",
                 "No configuration file was found.",
@@ -517,7 +517,7 @@ class ConfigFileSection(QWidget):
         profiles = config.get("profiles")
 
         if not isinstance(profiles, dict):
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Export Configuration",
                 "The configuration format is not supported.",
@@ -525,18 +525,17 @@ class ConfigFileSection(QWidget):
             return
 
         # Ask for the master password.
-        password, ok = QInputDialog.getText(
+        password, ok = ask_password(
             self,
             "Protect Backup",
             "Enter a master password (minimum 12 characters):",
-            QLineEdit.EchoMode.Password,
         )
 
         if not ok:
             return
 
         if len(password) < 12:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Protect Backup",
                 "The master password must contain at least "
@@ -544,18 +543,17 @@ class ConfigFileSection(QWidget):
             )
             return
 
-        confirmation, ok = QInputDialog.getText(
+        cconfirmation, ok = ask_password(
             self,
             "Confirm Master Password",
             "Enter the master password again:",
-            QLineEdit.EchoMode.Password,
         )
 
         if not ok:
             return
 
         if password != confirmation:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Protect Backup",
                 "The passwords do not match.",
@@ -656,7 +654,7 @@ class ConfigFileSection(QWidget):
                     indent=2,
                 )
 
-            QMessageBox.information(
+            show_info(
                 self,
                 "Export Configuration",
                 "The encrypted backup was created successfully.\n\n"
@@ -665,7 +663,7 @@ class ConfigFileSection(QWidget):
             )
 
         except FileExistsError:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Export Configuration",
                 "The selected file already exists. "
@@ -673,7 +671,7 @@ class ConfigFileSection(QWidget):
             )
 
         except Exception as error:
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Export Configuration",
                 f"The backup could not be created:\n{error}",
@@ -740,7 +738,7 @@ class ConfigFileSection(QWidget):
                 raise ValueError("Invalid encrypted content.")
 
         except (OSError, UnicodeError, ValueError, KeyError, TypeError) as error:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Backup Verification",
                 "The selected file is invalid, damaged, or uses an "
@@ -750,18 +748,17 @@ class ConfigFileSection(QWidget):
             return
 
         # Request the master password.
-        password, ok = QInputDialog.getText(
+        password, ok = ask_password(
             self,
             "Verify Backup",
             "Enter the backup master password:",
-            QLineEdit.EchoMode.Password,
         )
 
         if not ok:
             return
 
         if not password:
-            QMessageBox.warning(
+            show_warningc(
                 self,
                 "Backup Verification",
                 "The master password cannot be empty.",
@@ -788,7 +785,7 @@ class ConfigFileSection(QWidget):
             )
 
         except InvalidTag:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Backup Verification",
                 "Verification failed.\n\n"
@@ -798,7 +795,7 @@ class ConfigFileSection(QWidget):
             return
 
         except Exception:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Backup Verification",
                 "The backup could not be decrypted.",
@@ -856,7 +853,7 @@ class ConfigFileSection(QWidget):
                 raise ValueError("Invalid active profile.")
 
         except (UnicodeError, ValueError, TypeError, KeyError) as error:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Backup Verification",
                 "The file was decrypted, but its contents are invalid.\n\n"
@@ -865,7 +862,7 @@ class ConfigFileSection(QWidget):
             return
 
         # Verification succeeded. Nothing has been imported or changed.
-        QMessageBox.information(
+        show_info(
             self,
             "Backup Verification",
             "Backup verified successfully!\n\n"

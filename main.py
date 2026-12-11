@@ -1,11 +1,12 @@
 import sys
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication
 from src.app_window.main_window import MainWindow
 from src.app_window.resource_utils import resource_path
 from src.auth_dialogs import InitialSuperadminDialog, LoginDialog
 from src.user_manager import UserManager
 from src.config import load_raw_config
+from src.dialogs import show_error, show_warning
 
 def main():
     app = QApplication(sys.argv)
@@ -15,7 +16,7 @@ def main():
         user_manager = UserManager()
         administration = user_manager.get_administration_state()
     except (OSError, ValueError) as error:
-        QMessageBox.critical(
+        show_error(
             None,
             "Local account storage error",
             f"Open NVR Viewer cannot read users.json:\n{error}\n\n"
@@ -32,11 +33,15 @@ def main():
         try:
             user_manager.create_initial_superadmin(username, password)
         except (OSError, ValueError) as error:
-            QMessageBox.critical(None, "Superadmin creation failed", str(error))
+            show_error(
+                None,
+                "Superadmin creation failed",
+                str(error),
+            )
             return 1
 
     elif administration["status"] == "recovery_required":
-        QMessageBox.critical(
+        show_error(
             None,
             "Account recovery required",
             "The local account database has an inconsistent Superadmin state. "
@@ -55,7 +60,7 @@ def main():
         and bool(raw_config.get("profiles"))
     )
     if not has_profiles and login.session_user["role"] != "Superadmin":
-        QMessageBox.warning(
+        show_warning(
             None,
             "Configuration required",
             "The Superadmin must create the first NVR profile before "

@@ -2,12 +2,12 @@ from PyQt6.QtCore import Qt, QPoint
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QMessageBox, QFormLayout, QWidget, QGridLayout,
+    QPushButton, QFormLayout, QWidget, QGridLayout,
 )
 
 from src.app_window.resource_utils import resource_path
 from src.styles import auth_dialog_style
-
+from src.dialogs import show_warning
 
 class _AuthTitleBar(QWidget):
     """Frameless title bar shared by the authentication dialogs."""
@@ -196,15 +196,31 @@ class InitialSuperadminDialog(_AuthDialog):
         username = self.username.text().strip()
         password = self.password.text()
         confirm = self.confirm.text()
+
         if not username:
-            QMessageBox.warning(self, "Invalid username", "Username is required.")
+            show_warning(
+                self,
+                "Invalid username",
+                "Username is required.",
+            )
             return
+
         if len(password) < 8:
-            QMessageBox.warning(self, "Invalid password", "Password must contain at least 8 characters.")
+            show_warning(
+                self,
+                "Invalid password",
+                "Password must contain at least 8 characters.",
+            )
             return
+
         if password != confirm:
-            QMessageBox.warning(self, "Password mismatch", "Passwords do not match.")
+            show_warning(
+                self,
+                "Password mismatch",
+                "Passwords do not match.",
+            )
             return
+
         self.accept()
 
     def get_credentials(self):

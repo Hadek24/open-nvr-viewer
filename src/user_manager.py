@@ -472,10 +472,13 @@ class UserManager:
                 "Superadmin cannot be modified through user administration"
             )
 
-        # Prevent users from modifying their own account
+        # Allow Administrators to modify permitted fields in their own account.
         if actor["id"] == target_user["id"]:
+            if actor["role"] == "Administrator":
+                return True
+
             raise PermissionError(
-                "Users cannot modify their own account through user administration"
+                "You cannot modify your own account through user administration"
             )
 
         # Superadmin can modify Administrators and Viewers
@@ -640,6 +643,18 @@ class UserManager:
         new_username = self._validate_username(new_username)
         assigned_profile = self._validate_assigned_profile(assigned_profile)
         enabled = self._validate_enabled(enabled)
+
+        # Prevent Administrators from changing their own role or status
+        if actor["id"] == user_data["id"]:
+            if role != user_data["role"]:
+                raise PermissionError(
+                    "You cannot change your own role"
+                )
+
+            if enabled != user_data["enabled"]:
+                raise PermissionError(
+                    "You cannot change your own account status"
+                )
 
         # Validate password if provided
         if password is not None:

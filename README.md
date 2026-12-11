@@ -81,7 +81,7 @@ cd open-nvr-viewer
 Install the required system packages:
 ```bash
 sudo apt update
-sudo apt install ffmpeg libxcb-cursor0 python3-pyqt6 python3-psutil python3-keyring python3-cryptography
+sudo apt install ffmpeg libxcb-cursor0 python3-pyqt6 python3-psutil python3-pyqt6.qtsvg python3-keyring python3-cryptography
 ```
 
 Alternatively, install the Python dependencies using pip:

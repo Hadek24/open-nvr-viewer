@@ -200,7 +200,6 @@ def load_config(profile_id=None):
     config = load_raw_config()
 
     if config is None:
-        print("Error: No se encontró config.json")
         return None
 
     # Detectar formato antiguo y migrarlo.
@@ -216,7 +215,6 @@ def load_config(profile_id=None):
     profiles = config.get("profiles", {})
 
     if not active_profile or active_profile not in profiles:
-        print("Error: No hay un perfil válido configurado para el usuario")
         return None
 
     profile = profiles[active_profile].copy()
@@ -278,6 +276,7 @@ def save_raw_config(config):
 
     save_json(config_path, config)
 
+
 def save_config(config):
     """
     Guarda los cambios del perfil activo.
@@ -287,7 +286,6 @@ def save_config(config):
     raw_config = load_raw_config()
 
     if raw_config is None:
-        print("Error: No se encontró config.json")
         return False
 
     # Si todavía existe el formato antiguo, migrarlo primero.
@@ -297,14 +295,13 @@ def save_config(config):
     active_profile = raw_config.get("active_profile")
 
     if not active_profile:
-        print("Error: No hay un perfil activo configurado")
         return False
 
     config_to_save = config.copy()
 
     # Grid state belongs to status.json, never to config.json.
     config_to_save.pop("LAST_GRID_SIZE", None)
-    config_to_save.pop("GRID_MAPPINGS", None) 
+    config_to_save.pop("GRID_MAPPINGS", None)
 
     # Runtime-only values are resolved from the selected template and keyring.
     config_to_save.pop("RTSP_URL_TEMPLATE", None)
@@ -321,6 +318,7 @@ def save_config(config):
         set_nvr_password(active_profile, password)
 
     return True
+
 
 def delete_config():
     """

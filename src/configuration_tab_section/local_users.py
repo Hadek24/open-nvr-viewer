@@ -28,11 +28,13 @@ from PyQt6.QtWidgets import (
     QHeaderView,
 )
 from PyQt6.QtCore import Qt, QPoint
+from PyQt6.QtGui import QIcon
 from src.config import get_profiles
 from src.user_manager import UserManager
 from src.dialogs import (
     DialogTitleBar,
-    show_message,
+    show_warning,
+    show_error,
     ask_yes_no,
 )
 from src.styles import (
@@ -235,6 +237,14 @@ class UserDetailsDialog(QDialog):
             | QDialogButtonBox.StandardButton.Cancel
         )
 
+        buttons.button(
+            QDialogButtonBox.StandardButton.Save
+        ).setIcon(QIcon())
+
+        buttons.button(
+            QDialogButtonBox.StandardButton.Cancel
+        ).setIcon(QIcon())
+
         buttons.accepted.connect(self.validate_and_accept)
         buttons.rejected.connect(self.reject)
 
@@ -248,7 +258,7 @@ class UserDetailsDialog(QDialog):
         confirm_password = self.confirm_password_field.text()
 
         if not username:
-            show_message(
+            show_warning(
                 self,
                 "Invalid User",
                 "Username is required."
@@ -256,7 +266,7 @@ class UserDetailsDialog(QDialog):
             return
 
         if not self.user and not password:
-            show_message(
+            show_warning(
                 self,
                 "Invalid Password",
                 "Password is required."
@@ -264,7 +274,7 @@ class UserDetailsDialog(QDialog):
             return
 
         if password and len(password) < 8:
-            show_message(
+            show_warning(
                 self,
                 "Invalid Password",
                 "Password must contain at least 8 characters."
@@ -273,7 +283,7 @@ class UserDetailsDialog(QDialog):
 
         if password or confirm_password:
             if password != confirm_password:
-                show_message(
+                show_warning(
                     self,
                     "Password Mismatch",
                     "Passwords do not match."
@@ -288,7 +298,7 @@ class UserDetailsDialog(QDialog):
                 )
 
             except (ValueError, PermissionError) as error:
-                show_message(
+                show_error(
                     self,
                     "User Creation Error",
                     str(error)
@@ -296,7 +306,7 @@ class UserDetailsDialog(QDialog):
                 return
 
             except OSError as error:
-                show_message(
+                show_error(
                     self,
                     "User Storage Error",
                     f"Could not save the user:\n{error}"
@@ -531,7 +541,7 @@ class LocalUsersSection(QWidget):
                 })
 
         except (OSError, ValueError) as error:
-            show_message(
+            show_error(
                 self,
                 "User Loading Error",
                 f"Could not load local users:\n{error}"
@@ -545,7 +555,7 @@ class LocalUsersSection(QWidget):
         row = self.users_table.currentRow()
 
         if row < 0:
-            show_message(
+            show_warning(
                 self,
                 "Select User",
                 "Please select a user first."
@@ -558,7 +568,7 @@ class LocalUsersSection(QWidget):
         """Open the dialog to add a user."""
 
         if not get_profiles():
-            show_message(
+            show_warning(
                 self,
                 "NVR profile required",
                 "Create an NVR profile before adding local users.",
@@ -617,14 +627,14 @@ class LocalUsersSection(QWidget):
                 self.load_users_from_manager()
 
             except (ValueError, PermissionError) as error:
-                show_message(
+                show_error(
                     self,
                     "User Update Error",
                     str(error)
                 )
 
             except OSError as error:
-                show_message(
+                show_error(
                     self,
                     "User Storage Error",
                     f"Could not update the user:\n{error}"
@@ -650,14 +660,14 @@ class LocalUsersSection(QWidget):
                 self.load_users_from_manager()
 
             except (ValueError, PermissionError) as error:
-                show_message(
+                show_error(
                     self,
                     "User Deletion Error",
                     str(error)
                 )
 
             except OSError as error:
-                show_message(
+                show_error(
                     self,
                     "User Storage Error",
                     f"Could not delete the user:\n{error}"

@@ -6,8 +6,12 @@ section of config.json, alongside NVR profiles, so encrypted backups include
 both the template catalog and profile references automatically.
 """
 
+# ---------------------------------------------------------------------
+# Imports
+# ---------------------------------------------------------------------
 from uuid import uuid4
 
+# PyQt6
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget,
@@ -16,14 +20,19 @@ from PyQt6.QtWidgets import (
     QLabel,
     QPushButton,
     QLineEdit,
-    QMessageBox,
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QAbstractItemView,
     QHeaderView,
 )
-
+from src.dialogs import (
+    show_info,
+    show_warning,
+    show_error,
+    ask_yes_no,
+)
+# Application configuration
 from src.config import (
     BUILTIN_RTSP_TEMPLATES,
     get_config_path,
@@ -31,6 +40,7 @@ from src.config import (
     save_raw_config,
     ensure_rtsp_templates,
 )
+# Import styles
 from src.styles import (
     configuration_action_button_style,
     configuration_scroll_area_style,
@@ -43,7 +53,9 @@ from src.styles import (
     rtsp_template_table_style,
 )
 
-
+# ---------------------------------------------------------------------
+# RTSPSection
+# ---------------------------------------------------------------------
 class RTSPSection(QWidget):
     """List, create, edit, and delete user-defined RTSP URL templates."""
 
@@ -192,7 +204,7 @@ class RTSPSection(QWidget):
         config = load_raw_config()
         if not isinstance(config, dict):
             if require_existing:
-                QMessageBox.information(
+                show_warning(
                     self,
                     "Configuration Required",
                     "Generate the configuration file before managing RTSP templates.\n\n"
@@ -349,14 +361,14 @@ class RTSPSection(QWidget):
         url_template = self.url_field.text().strip()
 
         if not name or not url_template:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "RTSP Template",
                 "Both the template name and URL format are required.",
             )
             return
         if not url_template.lower().startswith("rtsp://"):
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "RTSP Template",
                 "The URL format must start with rtsp://.",
@@ -374,7 +386,7 @@ class RTSPSection(QWidget):
             and item.get("id") != self.editing_template_id
             for item in templates
         ):
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "RTSP Template",
                 "A template with this name already exists.",
@@ -397,7 +409,7 @@ class RTSPSection(QWidget):
                 None,
             )
             if template is None or template.get("type") == "builtin":
-                QMessageBox.warning(
+                show_error(
                     self,
                     "RTSP Template",
                     "The selected custom template could not be found.",
@@ -416,7 +428,7 @@ class RTSPSection(QWidget):
         self.set_editor_enabled(False)
         self.refresh_templates(select_id=template_id)
         self.templates_changed.emit()
-        QMessageBox.information(
+        show_info(
             self,
             "RTSP Template",
             "The template was saved successfully. Changes to a template used "
@@ -441,7 +453,7 @@ class RTSPSection(QWidget):
             and profile.get("RTSP_TEMPLATE_ID") == template_id
         ]
         if users:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "RTSP Template In Use",
                 "This template is assigned to the following profile(s):\n\n"
@@ -450,14 +462,12 @@ class RTSPSection(QWidget):
             )
             return
 
-        answer = QMessageBox.question(
+        confirmed = ask_yes_no(
             self,
             "Delete RTSP Template",
             f"Delete the custom template '{template.get('name', '')}'?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
         )
-        if answer != QMessageBox.StandardButton.Yes:
+        if not confirmed:
             return
 
         config["rtsp_templates"] = [

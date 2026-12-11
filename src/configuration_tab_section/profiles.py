@@ -5,7 +5,7 @@ nvr.py
 Gestión de perfiles de conexión NVR para Open NVR Viewer.
 
 Responsabilidades:
-- Crear, editar, activar y eliminar perfiles de conexión.
+- Crear, editar y eliminar perfiles de conexión.
 - Ejecutar pruebas de conectividad mediante ConnectionTestThread.
 - Mostrar los resultados de diagnóstico mediante ConnectionTestDialog.
 """
@@ -13,14 +13,12 @@ Responsabilidades:
 # ---------------------------------------------------------------------
 # Imports
 # ---------------------------------------------------------------------
-
 # Standard library
 import os
 import sys
 
 # PyQt6
 from PyQt6.QtCore import Qt
-
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -31,10 +29,18 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QScrollArea,
     QListWidget,
-    QMessageBox,
-    QInputDialog,
     QDialog,
+    QDialogButtonBox,
     QGridLayout,
+)
+
+from src.dialogs import (
+    DialogTitleBar,
+    show_info,
+    show_warning,
+    show_error,
+    ask_ok_cancel,
+    ask_password,
 )
 
 # Application configuration and profile management
@@ -45,7 +51,6 @@ from src.config import (
     delete_profile,
     get_active_profile,
     get_rtsp_templates,
-    set_active_profile,
     get_default_profile,
     get_nvr_password,
     set_nvr_password,
@@ -58,6 +63,7 @@ from src.configuration_tab_section.connection_test import ConnectionTestThread
 
 # Import styles
 from src.styles import (
+    application_dialog_style,
     configuration_action_button_style,
     configuration_editing_label_style,
     configuration_field_style,
@@ -77,7 +83,6 @@ from src.styles import (
 # ---------------------------------------------------------------------
 # ConnectionTestDialog
 # ---------------------------------------------------------------------
-
 class ConnectionTestDialog(QDialog):
     """
     Dialog displaying the results of NVR connection diagnostics.
@@ -93,13 +98,34 @@ class ConnectionTestDialog(QDialog):
         self.setWindowTitle("NVR Connection Test")
         self.setMinimumWidth(480)
 
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.FramelessWindowHint
+        )
+
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_StyledBackground, True
+        )
+        self.setStyleSheet(application_dialog_style)
+
         # Main layout
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
 
-        # Dialog title
-        title = QLabel(f"Connection diagnostics: {profile_name}")
-        title.setStyleSheet(connection_test_title_style)
-        layout.addWidget(title)
+        # Shared ONV title bar
+        layout.addWidget(
+            DialogTitleBar(
+                self,
+                f"Connection diagnostics: {profile_name}",
+            )
+        )
+
+        # Dialog content
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(22, 20, 22, 18)
+        content_layout.setSpacing(18)
 
         # Result indicators, indexed by test key
         self.results = {}
@@ -127,12 +153,27 @@ class ConnectionTestDialog(QDialog):
 
             self.results[key] = status
 
-        layout.addLayout(grid)
+        content_layout.addLayout(grid)
 
         # Close button
+        buttons = QDialogButtonBox()
+
         self.close_button = QPushButton("Close")
-        self.close_button.clicked.connect(self.accept)
-        layout.addWidget(self.close_button)
+        self.close_button.setAutoDefault(False)
+
+        buttons.addButton(
+            self.close_button,
+            QDialogButtonBox.ButtonRole.RejectRole,
+        )
+
+        buttons.rejected.connect(self.reject)
+
+        content_layout.addWidget(
+            buttons,
+            alignment=Qt.AlignmentFlag.AlignRight,
+        )
+
+        layout.addWidget(content)
 
     def update_result(self, key, success, message):
         """Update the status indicator for a completed connection test."""
@@ -155,14 +196,12 @@ class ProfilesSection(QWidget):
         # -------------------------------------------------------------
         # Profile editing state
         # -------------------------------------------------------------
-
         self.editing_profile_id = None
         self.editing_profile_name = None
 
         # -------------------------------------------------------------
         # Main layout and scroll area
         # -------------------------------------------------------------
-
         self.right_panel_layout = QVBoxLayout(self)
         self.right_panel_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -182,7 +221,6 @@ class ProfilesSection(QWidget):
         # -------------------------------------------------------------
         # Profiles section: title and description
         # -------------------------------------------------------------
-
         self.nvr_title = QLabel("Profiles")
         self.nvr_title.setStyleSheet(configuration_section_title_style)
 
@@ -199,7 +237,6 @@ class ProfilesSection(QWidget):
         # -------------------------------------------------------------
         # NVR connection configuration
         # -------------------------------------------------------------
-
         self.separator_2 = QLabel()
         self.separator_2.setFixedHeight(1)
         self.separator_2.setStyleSheet(configuration_separator_style)
@@ -297,7 +334,6 @@ class ProfilesSection(QWidget):
         # -------------------------------------------------------------
         # Connection profile management
         # -------------------------------------------------------------
-
         self.separator_3 = QLabel()
         self.separator_3.setFixedHeight(1)
         self.separator_3.setStyleSheet(configuration_separator_style)
@@ -354,7 +390,6 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Connection profile loading
     # -----------------------------------------------------------------
-
     def load_rtsp_templates(self):
         """Populate the profile editor with available RTSP template names."""
         selected_id = self.rtsp_template_combo.currentData()
@@ -388,13 +423,12 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Edit connection profiles
     # -----------------------------------------------------------------
-
     def edit_selected_profile(self):
         """Verify the current password and load the selected profile for editing."""
         selected_item = self.profile_list.currentItem()
 
         if selected_item is None:
-            QMessageBox.information(
+            show_info(
                 self,
                 "Edit Profile",
                 "Please select a profile to edit.",
@@ -408,7 +442,7 @@ class ProfilesSection(QWidget):
         current_password = get_nvr_password(profile_id)
 
         if not current_password:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Edit Profile",
                 "No password is stored for this profile. "
@@ -416,18 +450,17 @@ class ProfilesSection(QWidget):
             )
             return
 
-        password, accepted = QInputDialog.getText(
+        password, accepted = ask_password(
             self,
             "Verify Password",
             f"Enter the current NVR password for '{profile_name}':",
-            QLineEdit.EchoMode.Password,
         )
 
         if not accepted:
             return
 
         if password != current_password:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Edit Profile",
                 "The password is incorrect.",
@@ -439,7 +472,7 @@ class ProfilesSection(QWidget):
         profile_data = profiles.get(profile_id)
 
         if profile_data is None:
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Edit Profile",
                 "The selected profile could not be found.",
@@ -478,13 +511,12 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Test connection profiles
     # -----------------------------------------------------------------
-
     def test_selected_profile(self):
         """Run connection diagnostics for the selected profile."""
         selected_item = self.profile_list.currentItem()
 
         if selected_item is None:
-            QMessageBox.information(
+            show_info(
                 self,
                 "Test Profile",
                 "Please select a profile to test.",
@@ -497,7 +529,7 @@ class ProfilesSection(QWidget):
         profile_data = profiles.get(profile_id)
 
         if profile_data is None:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Test Profile",
                 "The selected profile could not be found.",
@@ -507,7 +539,7 @@ class ProfilesSection(QWidget):
         password = get_nvr_password(profile_id)
 
         if password is None:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Test Profile",
                 "No password is stored for this profile.",
@@ -555,13 +587,12 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Save profile changes
     # -----------------------------------------------------------------
-
     def save_edited_profile(self):
         """Validate and save changes to the profile currently being edited."""
         profile_id = self.editing_profile_id
 
         if not profile_id:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Save Profile",
                 "No profile is currently being edited.",
@@ -579,7 +610,7 @@ class ProfilesSection(QWidget):
 
         # Validate password fields.
         if not nvr_password:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Save Profile",
                 "The NVR password is required.",
@@ -587,7 +618,7 @@ class ProfilesSection(QWidget):
             return
 
         if not nvr_password_confirm:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Save Profile",
                 "Please confirm the NVR password.",
@@ -595,7 +626,7 @@ class ProfilesSection(QWidget):
             return
 
         if any(char.isspace() for char in nvr_password):
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Save Profile",
                 "The password cannot contain spaces.",
@@ -603,7 +634,7 @@ class ProfilesSection(QWidget):
             return
 
         if nvr_password != nvr_password_confirm:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Save Profile",
                 "The passwords do not match.",
@@ -620,7 +651,7 @@ class ProfilesSection(QWidget):
         )
 
         if not valid:
-            QMessageBox.warning(
+            show_warning(
                 self,
                 "Save Profile",
                 error,
@@ -631,7 +662,7 @@ class ProfilesSection(QWidget):
         profiles = get_profiles()
 
         if profile_id not in profiles:
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Save Profile",
                 "The profile no longer exists.",
@@ -651,7 +682,7 @@ class ProfilesSection(QWidget):
             profile_data["RTSP_TEMPLATE_ID"] = selected_template_id
 
         if not update_profile(profile_id, profile_data):
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Save Profile",
                 "The profile could not be saved.",
@@ -660,7 +691,7 @@ class ProfilesSection(QWidget):
 
         # Update the password in the system keyring.
         if not set_nvr_password(profile_id, nvr_password):
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Save Profile",
                 "The profile data was saved, but the password could not "
@@ -672,7 +703,7 @@ class ProfilesSection(QWidget):
 
         # Restart only when the active profile has been modified.
         if profile_id == get_active_profile():
-            QMessageBox.information(
+            show_info(
                 self,
                 "Profile Updated",
                 "The active profile was updated successfully.\n\n"
@@ -687,7 +718,7 @@ class ProfilesSection(QWidget):
             )
 
         else:
-            QMessageBox.information(
+            show_info(
                 self,
                 "Profile Updated",
                 f"The profile '{profile_name}' was updated successfully.\n\n"
@@ -702,7 +733,6 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Cancel profile editing
     # -----------------------------------------------------------------
-
     def cancel_profile_edit(self):
         """Exit editing mode and reset the profile form."""
         self.editing_profile_id = None
@@ -730,13 +760,12 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Delete connection profiles
     # -----------------------------------------------------------------
-
     def delete_selected_profile(self):
         """Confirm and delete the selected connection profile."""
         selected_item = self.profile_list.currentItem()
 
         if selected_item is None:
-            QMessageBox.information(
+            show_info(
                 self,
                 "Delete Profile",
                 "Please select a profile to delete.",
@@ -746,22 +775,18 @@ class ProfilesSection(QWidget):
         profile_id = selected_item.data(Qt.ItemDataRole.UserRole)
         profile_name = selected_item.text()
 
-        reply = QMessageBox.warning(
+        if not ask_ok_cancel(
             self,
             "Delete Profile",
             f"Are you sure you want to delete the profile '{profile_name}'?",
-            QMessageBox.StandardButton.Ok
-            | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-
-        if reply != QMessageBox.StandardButton.Ok:
+            message_type="warning",
+        ):
             return
 
         result = delete_profile(profile_id)
 
         if result == "ACTIVE_PROFILE":
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Delete Profile",
                 "The selected profile cannot be deleted because it is "
@@ -770,7 +795,7 @@ class ProfilesSection(QWidget):
             return
 
         if result == "ASSIGNED_TO_USERS":
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Delete Profile",
                 "The selected profile cannot be deleted because it is "
@@ -781,7 +806,7 @@ class ProfilesSection(QWidget):
             return
 
         if result == "NOT_FOUND":
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Delete Profile",
                 "The selected profile no longer exists.",
@@ -789,7 +814,7 @@ class ProfilesSection(QWidget):
             return
 
         if result == "CONFIG_ERROR":
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Delete Profile",
                 "The configuration could not be loaded.",
@@ -797,7 +822,7 @@ class ProfilesSection(QWidget):
             return
 
         if result != "SUCCESS":
-            QMessageBox.critical(
+            show_error(
                 self,
                 "Delete Profile",
                 "An unexpected error occurred while deleting the profile.",
@@ -806,7 +831,7 @@ class ProfilesSection(QWidget):
 
         self.load_profiles()
 
-        QMessageBox.information(
+        show_info(
             self,
             "Delete Profile",
             "The profile was deleted successfully.",
@@ -815,9 +840,9 @@ class ProfilesSection(QWidget):
     # -----------------------------------------------------------------
     # Create connection profiles
     # -----------------------------------------------------------------
-
     def create_new_profile(self):
         """Validate the form and create a new connection profile."""
+
         # Read the values entered in the form.
         profile_name = self.profile_name.text().strip()
         nvr_user = self.nvr_username.text().strip()
@@ -829,22 +854,35 @@ class ProfilesSection(QWidget):
 
         # Validate password fields.
         if not nvr_password:
-            print("Error al crear perfil: la contraseña es obligatoria")
+            show_warning(
+                self,
+                "Create Profile",
+                "The NVR password is required.",
+            )
             return
 
         if not nvr_password_confirm:
-            print("Error al crear perfil: falta confirmar la contraseña")
+            show_warning(
+                self,
+                "Create Profile",
+                "Please confirm the NVR password.",
+            )
             return
 
         if any(char.isspace() for char in nvr_password):
-            print(
-                "Error al crear perfil: "
-                "la contraseña no puede contener espacios"
+            show_warning(
+                self,
+                "Create Profile",
+                "The password cannot contain spaces.",
             )
             return
 
         if nvr_password != nvr_password_confirm:
-            print("Error al crear perfil: las contraseñas no coinciden")
+            show_warning(
+                self,
+                "Create Profile",
+                "The passwords do not match.",
+            )
             return
 
         # Validate the remaining profile fields.
@@ -857,7 +895,11 @@ class ProfilesSection(QWidget):
         )
 
         if not valid:
-            print(f"Error al crear perfil: {error}")
+            show_warning(
+                self,
+                "Create Profile",
+                error,
+            )
             return
 
         # Generate a unique profile identifier.
@@ -865,7 +907,11 @@ class ProfilesSection(QWidget):
         profile_id = generate_profile_id(profile_name)
 
         if profile_id in profiles:
-            print("Error al crear perfil: ese nombre ya existe")
+            show_warning(
+                self,
+                "Create Profile",
+                "A profile with this name already exists.",
+            )
             return
 
         # Build the new profile from the default configuration.
@@ -876,17 +922,32 @@ class ProfilesSection(QWidget):
         profile_data["NVR_IP"] = nvr_ip
         profile_data["NVR_PORT"] = nvr_port
         profile_data["TOTAL_CHANNELS"] = int(nvr_channels)
+
         selected_template_id = self.rtsp_template_combo.currentData()
         if selected_template_id:
             profile_data["RTSP_TEMPLATE_ID"] = selected_template_id
 
         if not create_profile(profile_id, profile_data):
-            print("Error al crear el perfil")
+            show_error(
+                self,
+                "Create Profile",
+                "The profile could not be saved.",
+            )
             return
 
         # Store the password in the system keyring.
-        if nvr_password:
-            set_nvr_password(profile_id, nvr_password)
+        if not set_nvr_password(profile_id, nvr_password):
+            self.load_profiles()
+
+            show_error(
+                self,
+                "Create Profile",
+                "The profile was created, but its password could not "
+                "be stored in the system keyring.\n\n"
+                "Check the system keyring. You can delete this profile "
+                "and try again after resolving the problem.",
+            )
+            return
 
         # Refresh the profile list and reset the form.
         self.load_profiles()
@@ -898,58 +959,8 @@ class ProfilesSection(QWidget):
         self.nvr_ip.clear()
         self.nvr_port.clear()
         self.nvr_channels.clear()
+
         self.load_rtsp_templates()
+
         if self.rtsp_template_combo.count():
             self.rtsp_template_combo.setCurrentIndex(0)
-
-        print(f"Perfil creado correctamente: {profile_name}")
-
-    # -----------------------------------------------------------------
-    # Activate connection profiles
-    # -----------------------------------------------------------------
-
-    def activate_profile(self):
-        """Activate the selected profile and restart the application."""
-        index = self.active_profile_combo.currentIndex()
-
-        if index < 0:
-            return
-
-        profile_id = self.active_profile_combo.itemData(index)
-
-        if not profile_id:
-            return
-
-        current_profile = get_active_profile()
-
-        if profile_id == current_profile:
-            return
-
-        profile_name = self.active_profile_combo.currentText()
-
-        reply = QMessageBox.question(
-            self,
-            "Change active profile",
-            f"Changing the active profile to '{profile_name}' "
-            "will restart the application.\n\n"
-            "Do you want to continue?",
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-
-        if reply != QMessageBox.StandardButton.Yes:
-            return
-
-        if not set_active_profile(profile_id):
-            QMessageBox.critical(
-                self,
-                "Error",
-                "The active profile could not be changed.",
-            )
-            return
-
-        os.execv(
-            sys.executable,
-            [sys.executable] + sys.argv,
-        )
