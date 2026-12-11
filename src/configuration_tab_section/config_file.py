@@ -543,7 +543,7 @@ class ConfigFileSection(QWidget):
             )
             return
 
-        cconfirmation, ok = ask_password(
+        confirmation, ok = ask_password(
             self,
             "Confirm Master Password",
             "Enter the master password again:",
@@ -758,7 +758,7 @@ class ConfigFileSection(QWidget):
             return
 
         if not password:
-            show_warningc(
+            show_warning(
                 self,
                 "Backup Verification",
                 "The master password cannot be empty.",
