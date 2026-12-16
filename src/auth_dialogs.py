@@ -2,12 +2,13 @@ from PyQt6.QtCore import Qt, QPoint
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QFormLayout, QWidget, QGridLayout,
+    QPushButton, QWidget, QGridLayout, QCheckBox,
 )
 
 from src.app_window.resource_utils import resource_path
 from src.styles import auth_dialog_style
 from src.dialogs import show_warning
+from src.session_manager import save_persistent_session, SessionStoreError
 
 class _AuthTitleBar(QWidget):
     """Frameless title bar shared by the authentication dialogs."""
@@ -231,9 +232,10 @@ class LoginDialog(_AuthDialog):
     """Local application login dialog."""
 
     def __init__(self, user_manager, parent=None):
-        super().__init__("Open NVR Viewer - Login", (680, 390))
+        super().__init__("Open NVR Viewer - Login", (680, 410))
         self.user_manager = user_manager
         self.session_user = None
+        self.remember_session = False
 
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
@@ -278,6 +280,10 @@ class LoginDialog(_AuthDialog):
         form.addWidget(self.password, 1, 1)
         layout.addSpacing(8)
         layout.addLayout(form)
+
+        self.remember_checkbox = QCheckBox("Mantener conectado")
+        self.remember_checkbox.setObjectName("auth_remember_checkbox")
+        layout.addWidget(self.remember_checkbox)
 
         self.error_label = QLabel("")
         self.error_label.setObjectName("auth_error_label")
@@ -329,6 +335,41 @@ class LoginDialog(_AuthDialog):
                 "Invalid username or password."
             )
             return
+
+        if self.remember_checkbox.isChecked():
+            try:
+                marker = self.user_manager.get_persistent_session_marker(
+                    session["id"]
+                )
+            except (OSError, ValueError) as error:
+                self.error_label.setText(
+                    f"Could not prepare persistent sign-in: {error}"
+                )
+                self.password.clear()
+                return
+
+            if marker is None:
+                self.error_label.setText(
+                    "The account changed during login. Please try again."
+                )
+                self.password.clear()
+                return
+
+            try:
+                save_persistent_session(
+                    marker["user_id"],
+                    marker["credential_fingerprint"],
+                )
+                self.remember_session = True
+            except SessionStoreError:
+                self.remember_checkbox.setChecked(False)
+                show_warning(
+                    self,
+                    "Persistent sign-in unavailable",
+                    "Your login will continue, but ONV could not save the "
+                    "persistent session in the operating-system credential "
+                    "store. You will need to sign in again next time.",
+                )
 
         self.session_user = session
         self.accept()

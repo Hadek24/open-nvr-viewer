@@ -6,6 +6,8 @@ from src.config import (
     remove_legacy_grid_settings,
 )
 from src.user_manager import UserManager
+from src.session_manager import clear_persistent_session, SessionStoreError
+from src.dialogs import show_error
 from src.status_manager import StatusManager
 from PyQt6.QtCore import Qt, QPoint, QEvent
 from PyQt6.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QTabWidget
@@ -17,7 +19,7 @@ from src.main_view_tab import MainViewTab
 from src.configuration_tab import ConfigurationTab
 
 class MainWindow(QMainWindow):
-    def __init__(self, session_user):
+    def __init__(self, session_user, persistent_session=False):
         super().__init__()
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self._resize_edge = Qt.Edge(0)
@@ -27,6 +29,7 @@ class MainWindow(QMainWindow):
         self.resize(1280, 720)
         self.setMinimumSize(800, 500)
         self.session_user = dict(session_user)
+        self.persistent_session = bool(persistent_session)
         self.user_id = self.session_user["id"]
         self.username = self.session_user["username"]
         self.role = self.session_user["role"]
@@ -128,15 +131,33 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(main_windows_style)
 
     def logout(self):
-        """Stop the current session and return to the local login screen."""
+        """Revoke a remembered login, then return to the local login screen."""
         from src.auth_dialogs import LoginDialog
+
+        if self.persistent_session:
+            try:
+                clear_persistent_session()
+            except SessionStoreError as error:
+                show_error(
+                    self,
+                    "Logout could not be completed",
+                    f"ONV could not remove the remembered session from the "
+                    f"operating-system credential store:\n{error}\n\n"
+                    "The current session will remain open.",
+                )
+                return
+
+            self.persistent_session = False
 
         if hasattr(self, "main_view"):
             self.main_view.stop_all_streams()
         self.hide()
         dialog = LoginDialog(UserManager())
         if dialog.exec():
-            replacement = MainWindow(dialog.session_user)
+            replacement = MainWindow(
+                dialog.session_user,
+                persistent_session=dialog.remember_session,
+            )
             replacement.show()
             self._replacement_window = replacement
             self.close()

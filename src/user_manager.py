@@ -1,6 +1,8 @@
 import os
 import uuid
 import shutil
+import hashlib
+import hmac
 from argon2 import PasswordHasher
 from argon2.exceptions import (
     InvalidHashError,
@@ -378,6 +380,63 @@ class UserManager:
         }
 
         return session, "authenticated"
+
+    def get_persistent_session_marker(self, user_id):
+        """Return the account ID and non-secret credential fingerprint for keyring storage."""
+        data = self.load_users()
+
+        for user in data["users"].values():
+            if user["id"] == user_id and user["enabled"]:
+                return {
+                    "user_id": user["id"],
+                    "credential_fingerprint": hashlib.sha256(
+                        user["password_hash"].encode("utf-8")
+                    ).hexdigest(),
+                }
+
+        return None
+
+    def restore_persistent_session(self, marker):
+        """Restore an enabled account using current users.json data, never a stale snapshot."""
+        if not isinstance(marker, dict):
+            return None, "invalid_session"
+
+        user_id = marker.get("user_id")
+        credential_fingerprint = marker.get("credential_fingerprint")
+        if (
+            not isinstance(user_id, str)
+            or not isinstance(credential_fingerprint, str)
+            or len(credential_fingerprint) != 64
+        ):
+            return None, "invalid_session"
+
+        data = self.load_users()
+
+        for username, user in data["users"].items():
+            if user["id"] != user_id:
+                continue
+
+            if not user["enabled"]:
+                return None, "disabled"
+
+            # A changed password invalidates any previously remembered login.
+            current_fingerprint = hashlib.sha256(
+                user["password_hash"].encode("utf-8")
+            ).hexdigest()
+            if not hmac.compare_digest(
+                current_fingerprint,
+                credential_fingerprint,
+            ):
+                return None, "credentials_changed"
+
+            return {
+                "id": user["id"],
+                "username": username,
+                "role": user["role"],
+                "assigned_profile": user["assigned_profile"],
+            }, "authenticated"
+
+        return None, "not_found"
 
     def authenticate(self, username, password):
         """Backward-compatible authentication method."""

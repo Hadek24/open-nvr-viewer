@@ -8,14 +8,19 @@
 *.swp
 
 # ===============================
-# Logs
+# Logs/DB
 # ===============================
 *.log
+*.sqlite3
+*.db
 
 # ===============================
 # Configuración local 
 # ===============================
 config.json
+status.json
+users.json
+users.json.*
 
 # ===============================
 # Archivos temporales de Python
@@ -24,6 +29,26 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+
+# ===============================
+# PyInstaller
+# ===============================
+/build/
+/dist/
+*.spec
+
+# ===============================
+# PyTest
+# ===============================
+.pytest_cache/
+.coverage
+.mypy_cache/
+
+# ===============================
+# Variables de entorno
+# ===============================
+.env
+.env.*
 
 # ===============================
 # Archivos venv
@@ -43,6 +68,8 @@ env/
 # Backups
 # ===============================
 *.bkp
+*.nvrbackup
+backups/
 
 # ===============================
 # OS generated files
@@ -51,8 +78,6 @@ env/
 Thumbs.db
 
 # ===============================
-# PyInstaller
+# Passwords
 # ===============================
-/build/
-/dist/
-*.spec
+secrets/

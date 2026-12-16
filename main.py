@@ -7,6 +7,11 @@ from src.auth_dialogs import InitialSuperadminDialog, LoginDialog
 from src.user_manager import UserManager
 from src.config import load_raw_config
 from src.dialogs import show_error, show_warning
+from src.session_manager import (
+    load_persistent_session,
+    clear_persistent_session,
+    SessionStoreError,
+)
 
 def main():
     app = QApplication(sys.argv)
@@ -49,9 +54,42 @@ def main():
         )
         return 1
 
-    login = LoginDialog(user_manager)
-    if not login.exec():
-        return 0
+    session_user = None
+    persistent_session = False
+
+    try:
+        session_marker = load_persistent_session()
+        if session_marker is not None:
+            session_user, _session_status = user_manager.restore_persistent_session(
+                session_marker
+            )
+            if session_user is None:
+                # Disabled, deleted, or password-changed accounts must sign in again.
+                clear_persistent_session()
+            else:
+                persistent_session = True
+    except (OSError, ValueError) as error:
+        show_error(
+            None,
+            "Local account storage error",
+            f"Open NVR Viewer cannot validate the remembered account:\n{error}",
+        )
+        return 1
+    except SessionStoreError as error:
+        show_error(
+            None,
+            "Secure session storage unavailable",
+            f"Open NVR Viewer cannot safely check the remembered session:\n{error}\n\n"
+            "Unlock or repair the operating-system credential store, then try again.",
+        )
+        return 1
+
+    if session_user is None:
+        login = LoginDialog(user_manager)
+        if not login.exec():
+            return 0
+        session_user = login.session_user
+        persistent_session = login.remember_session
 
     raw_config = load_raw_config()
     has_profiles = (
@@ -68,7 +106,7 @@ def main():
         )
         return 0
 
-    window = MainWindow(login.session_user)
+    window = MainWindow(session_user, persistent_session=persistent_session)
     window.show()
     return app.exec()
 

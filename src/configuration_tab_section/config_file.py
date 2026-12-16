@@ -26,7 +26,6 @@ from src.config import (
     get_config_dir,
     delete_config,
     load_raw_config,
-    get_nvr_password,
     get_nvr_password_for_backup,
     set_nvr_password,
 )

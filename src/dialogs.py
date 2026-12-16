@@ -21,7 +21,10 @@ from PyQt6.QtWidgets import (
     QStyle,
 )
 
-from src.styles import application_dialog_style
+from src.styles import (
+    application_dialog_style,
+    local_user_field_style,
+)
 
 class DialogTitleBar(QWidget):
     """Custom title bar shared by ONV dialogs."""
@@ -291,6 +294,7 @@ def ask_password(parent, title, message):
 
     password_input = QLineEdit()
     password_input.setEchoMode(QLineEdit.EchoMode.Password)
+    password_input.setStyleSheet(local_user_field_style)
     body_layout.addWidget(password_input)
 
     buttons = QDialogButtonBox(

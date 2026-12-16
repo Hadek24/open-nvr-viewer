@@ -74,7 +74,6 @@ from src.styles import (
     configuration_field_label_style,
     configuration_separator_style,
     configuration_profile_list_style,
-    connection_test_title_style,
     connection_test_pending_style,
     connection_test_success_style,
     connection_test_failure_style,

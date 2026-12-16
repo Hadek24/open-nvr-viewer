@@ -307,14 +307,6 @@ configuration_profile_list_style = """
 # NVR connection test dialog styles
 # ---------------------------------------------------------------------
 
-connection_test_title_style = """
-    QLabel {
-        font-weight: bold;
-        font-size: 16px;
-        border: none;
-    }
-"""
-
 connection_test_pending_style = """
     QLabel {
         color: #9CA3AF;
@@ -603,6 +595,15 @@ auth_dialog_style = """
         min-height: 20px;
     }
     QLineEdit:focus { border: 1px solid #1F6FEB; }
+    QCheckBox#auth_remember_checkbox {
+        color: #C9D1D9;
+        spacing: 8px;
+        font-size: 12px;
+    }
+    QCheckBox#auth_remember_checkbox::indicator {
+        width: 15px;
+        height: 15px;
+    }
     QPushButton#auth_primary_button, QPushButton#auth_secondary_button {
         min-width: 92px;
         padding: 8px 14px;

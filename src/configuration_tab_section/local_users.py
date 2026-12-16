@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
 )
-from PyQt6.QtCore import Qt, QPoint
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon
 from src.config import get_profiles
 from src.user_manager import UserManager
