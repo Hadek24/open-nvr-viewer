@@ -97,14 +97,26 @@ def main():
         and isinstance(raw_config.get("profiles"), dict)
         and bool(raw_config.get("profiles"))
     )
-    if not has_profiles and login.session_user["role"] != "Superadmin":
-        show_warning(
-            None,
-            "Configuration required",
-            "The Superadmin must create the first NVR profile before "
-            "Administrator or Viewer accounts can access the application.",
-        )
-        return 0
+    if not has_profiles and session_user["role"] != "Superadmin":
+        if persistent_session:
+            clear_persistent_session()
+            persistent_session = False
+
+        login = LoginDialog(user_manager)
+        if not login.exec():
+            return 0
+
+        session_user = login.session_user
+        persistent_session = login.remember_session
+
+        if session_user["role"] != "Superadmin":
+            show_warning(
+                None,
+                "Configuration required",
+                "The Superadmin must create the first NVR profile before "
+                "Administrator or Viewer accounts can access the application.",
+            )
+            return 0
 
     window = MainWindow(session_user, persistent_session=persistent_session)
     window.show()

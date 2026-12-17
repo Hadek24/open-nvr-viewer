@@ -127,12 +127,31 @@ class MainWindow(QMainWindow):
             self
         )
         self.main_layout.addWidget(self.status_bar)
-
         self.setStyleSheet(main_windows_style)
 
     def logout(self):
         """Revoke a remembered login, then return to the local login screen."""
         from src.auth_dialogs import LoginDialog
+
+        if hasattr(self, "main_view"):
+            if not self.main_view.stop_all_streams():
+                show_error(
+                    self,
+                    "Logout could not be completed",
+                    "One or more camera streams have not finished stopping.\n\n"
+                    "The current session will remain open.",
+                )
+                return
+
+        if hasattr(self, "configuration_view"):
+            if not self.configuration_view.stop_background_tasks():
+                show_error(
+                    self,
+                    "Logout could not be completed",
+                    "The connection diagnostic thread has not finished.\n\n"
+                    "The current session will remain open.",
+                )
+                return
 
         if self.persistent_session:
             try:
@@ -149,8 +168,6 @@ class MainWindow(QMainWindow):
 
             self.persistent_session = False
 
-        if hasattr(self, "main_view"):
-            self.main_view.stop_all_streams()
         self.hide()
         dialog = LoginDialog(UserManager())
         if dialog.exec():
@@ -163,6 +180,34 @@ class MainWindow(QMainWindow):
             self.close()
         else:
             QApplication.instance().quit()
+
+    def closeEvent(self, event):
+        """Stop background workers before allowing the window to close."""
+
+        if hasattr(self, "main_view"):
+            if not self.main_view.stop_all_streams():
+                show_error(
+                    self,
+                    "Application is still stopping",
+                    "One or more camera streams have not finished stopping.\n\n"
+                    "The application will remain open. Please try closing it again.",
+                )
+                event.ignore()
+                return
+
+        if hasattr(self, "configuration_view"):
+            if not self.configuration_view.stop_background_tasks():
+                show_error(
+                    self,
+                    "Application is still stopping",
+                    "The connection diagnostic thread has not finished.\n\n"
+                    "The application will remain open. Please try closing it again.",
+                )
+                event.ignore()
+                return
+
+        QApplication.instance().removeEventFilter(self)
+        event.accept()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

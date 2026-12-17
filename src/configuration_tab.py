@@ -159,3 +159,7 @@ class ConfigurationTab(QWidget):
         """Refresh RTSP choices before displaying the profile editor."""
         self.profiles_section.load_rtsp_templates()
         self.sections_stack.setCurrentWidget(self.profiles_section)
+
+    def stop_background_tasks(self):
+        """Wait for background tasks owned by configuration sections."""
+        return self.profiles_section.stop_background_tasks()

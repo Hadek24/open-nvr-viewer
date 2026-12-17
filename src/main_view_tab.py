@@ -82,8 +82,15 @@ class MainViewTab(QWidget):
     def build_grid(self, size):
         self.maximized_cam = None
 
+        # Stop every stream before releasing any camera widget.
         for cam in self.cameras:
-            cam.close_and_release()
+            if not cam.stop_stream():
+                return False
+
+        # All camera threads have ended; widgets can now be released.
+        for cam in self.cameras:
+            if not cam.close_and_release():
+                return False
 
         self.cameras.clear()
 
@@ -119,18 +126,30 @@ class MainViewTab(QWidget):
             self.cameras.append(cam_widget)
 
         self.save_current_mapping()
+        return True
 
     def change_grid_size(self):
         text = self.grid_selector.currentText()
+        selected_size = None
 
         if "1x1" in text:
-            self.build_grid(1)
+            selected_size = 1
         elif "2x2" in text:
-            self.build_grid(2)
+            selected_size = 2
         elif "3x3" in text:
-            self.build_grid(3)
+            selected_size = 3
         elif "4x4" in text:
-            self.build_grid(4)
+            selected_size = 4
+
+        if selected_size is None:
+            return
+
+        if not self.build_grid(selected_size):
+            current_size = int(len(self.cameras) ** 0.5)
+
+            self.grid_selector.blockSignals(True)
+            self.grid_selector.setCurrentIndex(current_size - 1)
+            self.grid_selector.blockSignals(False)
 
     def handle_camera_double_click(self, clicked_cam):
         if self.maximized_cam is None:
@@ -152,5 +171,10 @@ class MainViewTab(QWidget):
             self.grid_selector.setEnabled(True)
 
     def stop_all_streams(self):
+        all_stopped = True
+
         for cam in self.cameras:
-            cam.stop_stream()
+            if not cam.stop_stream():
+                all_stopped = False
+
+        return all_stopped

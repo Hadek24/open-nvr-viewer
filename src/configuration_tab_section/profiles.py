@@ -511,6 +511,16 @@ class ProfilesSection(QWidget):
     # Test connection profiles
     # -----------------------------------------------------------------
     def test_selected_profile(self):
+        existing_thread = getattr(self, "test_thread", None)
+
+        if existing_thread is not None and existing_thread.isRunning():
+            show_warning(
+                self,
+                "Test Profile",
+                "A connection test is already running.",
+            )
+            return
+            
         """Run connection diagnostics for the selected profile."""
         selected_item = self.profile_list.currentItem()
 
@@ -558,6 +568,7 @@ class ProfilesSection(QWidget):
         self.test_thread = ConnectionTestThread(
             profile_data.get("NVR_IP", ""),
             profile_data.get("NVR_PORT", 0),
+            self,
         )
 
         self.test_thread.result_ready.connect(self.show_connection_test_result)
@@ -754,7 +765,6 @@ class ProfilesSection(QWidget):
         self.create_profile_button.show()
         self.save_profile_button.hide()
         self.cancel_edit_button.hide()
-
 
     # -----------------------------------------------------------------
     # Delete connection profiles
@@ -963,3 +973,21 @@ class ProfilesSection(QWidget):
 
         if self.rtsp_template_combo.count():
             self.rtsp_template_combo.setCurrentIndex(0)
+
+    # -----------------------------------------------------------------
+    # Create connection profiles
+    # -----------------------------------------------------------------
+    def stop_background_tasks(self):
+        """Wait for the connection diagnostic thread to finish."""
+
+        thread = getattr(self, "test_thread", None)
+
+        if thread is None:
+            return True
+
+        if thread.isRunning():
+            if not thread.wait(8000):
+                return False
+
+        self.test_thread = None
+        return True

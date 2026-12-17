@@ -104,7 +104,11 @@ class CameraWidget(QWidget):
     def play_stream(self, stream_type):
         if self.current_channel == "Vacío":
             return
-        self.stop_stream()
+
+        # Do not start a new stream until the previous thread has ended.
+        if not self.stop_stream():
+            return
+
         self.set_status("Conectando...", "orange")
         stream_index = "0" if stream_type == "1" else "1"
         stream_padded = "01" if stream_type == "1" else "02"
@@ -128,20 +132,24 @@ class CameraWidget(QWidget):
             "stream_padded": stream_padded,
             "channel_code": channel_code,
         }
+
         try:
             url = template.format_map(template_values)
         except (KeyError, ValueError) as error:
             print(f"Error en plantilla RTSP: {error}")
             self.set_status("Plantilla RTSP inválida", "red")
             return
+
         if stream_type == "1":
             width, height = 2560, 1440
         else:
             width, height = 640, 360
+
         thread = FFmpegThread(url, width, height)
-        thread.frame_ready.connect(lambda image, t=thread: self.handle_frame(image, t))
+        thread.frame_ready.connect(self.handle_frame)
         thread.stream_ready.connect(self.handle_stream_ready)
         thread.stream_error.connect(self.handle_stream_error)
+
         self.ffmpeg_thread = thread
         thread.start()
         self.connection_timer.start(10000)
@@ -151,15 +159,30 @@ class CameraWidget(QWidget):
         self.frame_timeout_timer.stop()
         self.status_connected_timer.stop()
         self.reconnect_timer.stop()
-        if self.ffmpeg_thread:
-            self.ffmpeg_thread.stop()
-            self.ffmpeg_thread.wait(1000)
-            self.ffmpeg_thread = None
+
+        thread = self.ffmpeg_thread
+
+        if thread is not None:
+            thread.stop()
+
+            # Wait for the worker to finish before releasing its reference.
+            if not thread.wait(5000):
+                self.set_status(
+                    "Esperando finalización del stream...",
+                    "orange",
+                )
+                return False
+
+            if self.ffmpeg_thread is thread:
+                self.ffmpeg_thread = None
+
         self.video_frame.image = None
         self.video_frame.update()
 
-    def handle_frame(self, image, thread):
-        if thread is not self.ffmpeg_thread:
+        return True
+
+    def handle_frame(self, image):
+        if self.sender() is not self.ffmpeg_thread:
             return
         self.reconnect_timer.stop()
         """
@@ -185,11 +208,12 @@ class CameraWidget(QWidget):
 
     def handle_connection_timeout(self):
         self.set_status("SIN SEÑAL", "red")
-        if self.ffmpeg_thread:
-            self.ffmpeg_thread.stop()
-            self.ffmpeg_thread.wait(1000)
-            self.ffmpeg_thread = None
+
+        if not self.stop_stream():
+            return
+
         self.reconnect_attempts += 1
+
         if self.reconnect_attempts <= 6:
             self.reconnect_timer.start(10000)
         else:
@@ -241,9 +265,11 @@ class CameraWidget(QWidget):
             self.parent_grid.handle_camera_double_click(self)
 
     def close_and_release(self):
-        self.stop_stream()
+        if not self.stop_stream():
+            return False
         self.setParent(None)
         self.deleteLater()
+        return True
     
     def enterEvent(self, event):
         self.controls_widget.show()

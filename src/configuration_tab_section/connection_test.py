@@ -94,9 +94,9 @@ class ConnectionTestThread(QThread):
     # Signal arguments: test name, success status, result message.
     result_ready = pyqtSignal(str, bool, str)
 
-    def __init__(self, nvr_ip, nvr_port):
+    def __init__(self, nvr_ip, nvr_port, parent=None):
         """Initialize the thread with the NVR address and TCP port."""
-        super().__init__()
+        super().__init__(parent)
 
         self.nvr_ip = nvr_ip
         self.nvr_port = nvr_port
