@@ -53,9 +53,9 @@ class CameraWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.video_container = QWidget()
         self.video_frame = VideoFrame(self)
-        self.status_label = QLabel("Desconectado", self.video_container)
+        self.status_label = QLabel("Disconnected", self.video_container)
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.set_status("Desconectado", "red")
+        self.set_status("Disconnected", "red")
         video_layout = QGridLayout(self.video_container)
         video_layout.setContentsMargins(0, 0, 0, 0)
         video_layout.addWidget(self.video_frame, 0, 0)
@@ -109,14 +109,14 @@ class CameraWidget(QWidget):
         if not self.stop_stream():
             return
 
-        self.set_status("Conectando...", "orange")
+        self.set_status("Connecting...", "orange")
         stream_index = "0" if stream_type == "1" else "1"
         stream_padded = "01" if stream_type == "1" else "02"
         channel_code = f"{self.current_channel}0{stream_type}"
         template = self.config.get("RTSP_URL_TEMPLATE")
 
         if not template:
-            self.set_status("RTSP sin configurar", "red")
+            self.set_status("RTSP Not Configured", "red")
             return
 
         # Encode credential components so reserved URL characters in a
@@ -137,7 +137,7 @@ class CameraWidget(QWidget):
             url = template.format_map(template_values)
         except (KeyError, ValueError) as error:
             print(f"Error en plantilla RTSP: {error}")
-            self.set_status("Plantilla RTSP inválida", "red")
+            self.set_status("Invalid RTSP Template", "red")
             return
 
         if stream_type == "1":
@@ -168,7 +168,7 @@ class CameraWidget(QWidget):
             # Wait for the worker to finish before releasing its reference.
             if not thread.wait(5000):
                 self.set_status(
-                    "Esperando finalización del stream...",
+                    "Waiting for stream to stop...",
                     "orange",
                 )
                 return False
@@ -198,42 +198,47 @@ class CameraWidget(QWidget):
         """
         self.reconnect_attempts = 0
         self.video_frame.set_image(image)
-        if self.status_label.text() != "Conectado":
-            self.set_status("Conectado", "#00FF00")
+        if self.status_label.text() != "Connected":
+            self.set_status("Connected", "#00FF00")
             self.status_connected_timer.start(5000)
         self.frame_timeout_timer.start(5000)
 
     def hide_connected_status(self):
         self.status_label.hide()
 
+    def schedule_reconnect(self):
+        self.reconnect_attempts += 1
+
+        if self.reconnect_attempts <= 6:
+            interval = 10000
+        elif self.reconnect_attempts <= 16:
+            interval = 60000
+        else:
+            interval = 600000
+
+        self.reconnect_timer.start(interval)
+
     def handle_connection_timeout(self):
-        self.set_status("SIN SEÑAL", "red")
+        self.set_status("No Signal", "red")
 
         if not self.stop_stream():
             return
 
-        self.reconnect_attempts += 1
-
-        if self.reconnect_attempts <= 6:
-            self.reconnect_timer.start(10000)
-        else:
-            self.reconnect_timer.start(600000)
+        self.schedule_reconnect()
 
     def handle_frame_timeout(self):
-        #print(">>> TIMEOUT <<<") #Prueba para timeout de camaras.
-        self.set_status("SIN SEÑAL", "red")
+        self.set_status("No Signal", "red")
         self.video_frame.image = None
         self.video_frame.update()
-        self.reconnect_timer.start(10000)
+        self.schedule_reconnect()
     
     def handle_stream_ready(self):
         self.connection_timer.stop()
-        self.set_status("Conectado", "#00FF00")
-        #self.status_label.show()
+        self.set_status("Connected", "#00FF00")
         self.status_connected_timer.start(5000)
 
     def handle_stream_error(self):
-        self.set_status("SIN SEÑAL", "red")
+        self.set_status("No Signal", "red")
 
     def handle_channel_changed(self):
         selected_data = self.cam_selector.currentData()
@@ -244,7 +249,7 @@ class CameraWidget(QWidget):
             if self.current_channel != "Vacío":
                 self.play_stream("2")
             else:
-                self.set_status("Desconectado", "red")
+                self.set_status("Disconnected", "red")
             self.parent_grid.save_current_mapping()
 
     def toggle_audio(self):
