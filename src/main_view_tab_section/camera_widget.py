@@ -1,8 +1,10 @@
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import QTimer, Qt, QEvent
+from PyQt6.QtGui import QCursor
 from urllib.parse import quote 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QPushButton, QComboBox, QLabel, QGraphicsDropShadowEffect
 from src.main_view_tab_section.video_thread import FFmpegThread
 from src.main_view_tab_section.video_frame import VideoFrame
+from src.styles import drag_target_indicator_style
 
 class HoverAwareComboBox(QComboBox):
     def __init__(self, owner, parent=None):
@@ -30,6 +32,13 @@ class CameraWidget(QWidget):
         self.ffmpeg_thread = None
         self.is_muted = True
         self.popup_open = False
+        # Estado del gesto de arrastre
+        self.drag_hold_active = False
+        self.drag_hold_timer = QTimer(self)
+        self.drag_hold_timer.setSingleShot(True)
+        self.drag_hold_timer.timeout.connect(
+            self.activate_drag_hold
+        )
         self.reconnect_attempts = 0
         self.connection_timer = QTimer(self)
         self.connection_timer.setSingleShot(True)
@@ -52,9 +61,25 @@ class CameraWidget(QWidget):
         layout = QVBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
         self.video_container = QWidget()
+        self.video_container.setObjectName("video_container")
         self.video_frame = VideoFrame(self)
+        self.video_frame.installEventFilter(self)
         self.status_label = QLabel("Disconnected", self.video_container)
+        self.status_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+            True,
+        )
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # Indicador visual de posición de destino.
+        self.drag_target_frame = QWidget(self.video_container)
+        self.drag_target_frame.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+            True,
+        )
+        self.drag_target_frame.setStyleSheet(
+            drag_target_indicator_style
+        )
+        self.drag_target_frame.hide()
         self.set_status("Disconnected", "red")
         video_layout = QGridLayout(self.video_container)
         video_layout.setContentsMargins(0, 0, 0, 0)
@@ -198,6 +223,8 @@ class CameraWidget(QWidget):
         """
         self.reconnect_attempts = 0
         self.video_frame.set_image(image)
+        if self.parent_grid.drag_source_camera is self:
+            self.parent_grid.refresh_drag_preview()
         if self.status_label.text() != "Connected":
             self.set_status("Connected", "#00FF00")
             self.status_connected_timer.start(5000)
@@ -280,6 +307,57 @@ class CameraWidget(QWidget):
         self.controls_widget.show()
         super().enterEvent(event)
 
+    def eventFilter(self, watched, event):
+        if watched is self.video_frame:
+
+            if event.type() == QEvent.Type.MouseButtonPress:
+                if event.button() == Qt.MouseButton.LeftButton:
+
+                    if (
+                        len(self.parent_grid.cameras) > 1
+                        and self.parent_grid.maximized_cam is None
+                    ):
+                        self.drag_hold_active = False
+                        self.drag_hold_timer.start(2000)
+
+            elif event.type() == QEvent.Type.MouseMove:
+                if (
+                    self.drag_hold_active
+                    and event.buttons() & Qt.MouseButton.LeftButton
+                ):
+                    self.parent_grid.move_drag_preview(
+                        event.globalPosition().toPoint()
+                    )
+
+            elif event.type() == QEvent.Type.MouseButtonRelease:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    self.drag_hold_timer.stop()
+
+                    if self.drag_hold_active:
+                        self.drag_hold_active = False
+                        self.parent_grid.cancel_drag_preview()
+
+        return super().eventFilter(watched, event)
+
+    def activate_drag_hold(self):
+        self.drag_hold_active = True
+
+        self.parent_grid.start_drag_preview(
+            self,
+            QCursor.pos(),
+        )
+
+    def set_drag_target(self, active):
+        self.drag_target_frame.setGeometry(
+            self.video_container.rect()
+        )
+
+        if active:
+            self.drag_target_frame.show()
+            self.drag_target_frame.raise_()
+        else:
+            self.drag_target_frame.hide()
+
     def leaveEvent(self, event):
         if not self.popup_open:
             self.controls_widget.hide()
@@ -294,3 +372,7 @@ class CameraWidget(QWidget):
         self.video_container.width(),
         self.video_container.height())
         super().resizeEvent(event)
+
+        self.drag_target_frame.setGeometry(
+            self.video_container.rect()
+        )

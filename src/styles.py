@@ -71,19 +71,33 @@ main_windows_style = """
         border: 1px solid #30363D;
         border-radius: 4px;
         padding: 5px 10px;
+        combobox-popup: 0;
     }
     
     QComboBox#grid_selector:hover {
         background-color: #21262D;
         border-color: #8B949E;
     }
+
+    QComboBox#grid_selector QComboBoxPrivateContainer {
+        background-color: #161B22;
+        border: 1px solid #30363D;
+    }
     
     QComboBox#grid_selector QAbstractItemView {
         background-color: #161B22;
         color: #C9D1D9;
-        border: 1px solid #30363D;
+        border: none;
+        outline: none;
+        padding: 4px;
         selection-background-color: #1F6FEB;
         selection-color: #FFFFFF;
+    }
+
+    QComboBox#grid_selector QAbstractItemView::item {
+        min-height: 14px;
+        padding: 4px 10px;
+        border-radius: 4px;
     }
     
     QComboBox#grid_selector:disabled {
@@ -629,5 +643,29 @@ auth_dialog_style = """
     QLabel#auth_error_label {
         color: #F85149;
         font-size: 11px;
+    }
+"""
+# ---------------------------------------------------------------------
+# Main view: Drag & Drop styles
+# ---------------------------------------------------------------------
+
+drag_preview_size = (260, 160)
+
+drag_preview_background = (25, 30, 38, 220)
+drag_preview_overlay = (10, 14, 20, 75)
+drag_preview_label_background = (15, 18, 24, 190)
+
+drag_preview_text_color = (255, 255, 255)
+drag_preview_border_color = (210, 65, 65)
+drag_preview_border_width = 3
+
+drag_preview_label_height = 30
+drag_preview_font_family = "Arial"
+drag_preview_font_size = 9
+
+drag_target_indicator_style = """
+    QWidget {
+        background-color: transparent;
+        border: 3px solid #22C55E;
     }
 """

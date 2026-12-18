@@ -4,7 +4,7 @@ Open NVR Viewer is a lightweight desktop application for viewing RTSP camera str
 
 ## What does it solve?
 
-The project began as a personal laboratory initiative to replace a complex video surveillance client with a simpler application, focusing on the features actually needed for daily monitoring. Additionally, the original application lacked a version compatible with Windows.
+The project began as a personal laboratory initiative to replace a complex video surveillance client with a simpler application, focusing on the features actually needed for daily monitoring. Additionally, the original application lacked a version compatible with Linux.
 
 ## Features
 
@@ -18,16 +18,16 @@ The project began as a personal laboratory initiative to replace a complex video
 * Automatically reconnect to camera streams when a connection is interrupted.
 * Preserve the selected grid layout and camera assignments between sessions.
 * Monitor application resource usage through the status bar.
+* Support for drag and drop of camera streams on the grid layouts.
 
 ### NVR configuration and profiles
 
-The configuration workflow is managed through the graphical interface.
-
+* The configuration workflow is managed through the graphical interface.
 * Create, edit, activate, and delete NVR profiles.
 * Configure the NVR address, port, username, password, and channel count.
 * Select between multiple saved NVR profiles.
 * Assign an RTSP URL template to each NVR profile.
-* Manage custom RTSP templates from Configuration > RTSP; built-in generic examples are read-only in the GUI and are not guaranteed to work with every NVR.
+* Manage custom RTSP templates from Configuration > RTSP; built-in generic examples are not guaranteed to work with every NVR.
 * Keep profiles and RTSP templates together in config.json so encrypted backups include both. 
 * Confirm passwords when creating or changing profile credentials.
 * Create and delete the configuration file from the application.
@@ -160,53 +160,12 @@ The exact stream mapping depends on the NVR manufacturer and configuration.
 
 Make sure RTSP access is enabled on the NVR and that the configured account has permission to view the required channels.
 
-## Project Structure
-
-```text
-open-nvr-viewer/
-├── CODE_OF_CONDUCT.md
-├── LICENSE
-├── main.py
-├── README.md
-├── requirements.txt
-├── resources
-│   └── app_icon.png
-└── src
-    ├── __init__.py
-    ├── app_window
-    │   ├── __init__.py
-    │   ├── main_window.py
-    │   ├── resource_utils.py
-    │   ├── status_bar.py
-    │   └── title_bar.py
-    ├── config.py
-    ├── configuration_tab.py
-    ├── configuration_tab_section
-    │   ├── __init__.py
-    │   ├── config_file.py
-    │   ├── connection_test.py
-    │   ├── local_users.py
-    │   ├── profiles.py
-    │   └── rtsp.py
-    ├── main_view_tab.py
-    ├── main_view_tab_section
-    │   ├── __init__.py
-    │   ├── camera_widget.py
-    │   ├── video_frame.py
-    │   └── video_thread.py
-    ├── playback_tab.py
-    ├── playback_tab_section
-    │   └── __init__.py
-    └── styles.py
-```
-
 ## Project Status
 
 Open NVR Viewer is an actively developed personal project. The application is intended to provide a straightforward way to monitor NVR camera streams and manage connection profiles through a desktop interface.
 
 ## Known limitations
 
-* The current implementation is designed around the /Streaming/Channels/ RTSP path convention.
 * Compatibility with direct IP cameras that do not use this path has not been fully tested.
 * Connectivity tests currently cover ping and TCP port reachability only.
 * Successful ping or TCP connectivity does not guarantee that RTSP authentication or video playback will work.
