@@ -30,7 +30,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon
 from src.config import get_profiles
-from src.user_manager import UserManager
+from src.auth.user_manager import UserManager
 from src.dialogs import (
     DialogTitleBar,
     show_warning,

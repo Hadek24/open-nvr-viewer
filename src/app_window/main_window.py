@@ -5,8 +5,8 @@ from src.config import (
     save_raw_config,
     remove_legacy_grid_settings,
 )
-from src.user_manager import UserManager
-from src.session_manager import clear_persistent_session, SessionStoreError
+from src.auth.user_manager import UserManager
+from src.auth.session_manager import clear_persistent_session, SessionStoreError
 from src.dialogs import show_error
 from src.status_manager import StatusManager
 from PyQt6.QtCore import Qt, QPoint, QEvent
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
 
     def logout(self):
         """Revoke a remembered login, then return to the local login screen."""
-        from src.auth_dialogs import LoginDialog
+        from src.auth.auth_dialogs import LoginDialog
 
         if hasattr(self, "main_view"):
             if not self.main_view.stop_all_streams():

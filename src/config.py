@@ -606,7 +606,7 @@ def delete_profile(profile_id):
         return "ACTIVE_PROFILE"
 
     # Prevent deletion if local users are assigned to this profile.
-    from src.user_manager import UserManager
+    from src.auth.user_manager import UserManager
 
     user_manager = UserManager()
 

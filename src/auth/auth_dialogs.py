@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 from src.app_window.resource_utils import resource_path
 from src.styles import auth_dialog_style
 from src.dialogs import show_warning
-from src.session_manager import save_persistent_session, SessionStoreError
+from src.auth.session_manager import save_persistent_session, SessionStoreError
 
 class _AuthTitleBar(QWidget):
     """Frameless title bar shared by the authentication dialogs."""

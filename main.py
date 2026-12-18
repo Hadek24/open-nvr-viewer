@@ -3,11 +3,11 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 from src.app_window.main_window import MainWindow
 from src.app_window.resource_utils import resource_path
-from src.auth_dialogs import InitialSuperadminDialog, LoginDialog
-from src.user_manager import UserManager
+from src.auth.auth_dialogs import InitialSuperadminDialog, LoginDialog
+from src.auth.user_manager import UserManager
 from src.config import load_raw_config
 from src.dialogs import show_error, show_warning
-from src.session_manager import (
+from src.auth.session_manager import (
     load_persistent_session,
     clear_persistent_session,
     SessionStoreError,
