@@ -1,4 +1,3 @@
-
 """
 local_users.py
 
@@ -8,6 +7,8 @@ This initial version provides the graphical interface only.
 User information is kept in memory and is not persisted.
 """
 
+import os
+import sys
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -31,8 +32,10 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon
 from src.config import get_profiles
 from src.auth.user_manager import UserManager
+from src.auth.session_manager import SessionStoreError
 from src.dialogs import (
     DialogTitleBar,
+    show_info,
     show_warning,
     show_error,
     ask_yes_no,
@@ -371,7 +374,9 @@ class LocalUsersSection(QWidget):
 
         self.description = QLabel(
             "Manage local application users, their roles, "
-            "assigned NVR profiles and account status."
+            "assigned NVR profiles and account status. "
+            "Some changes may only take effect after the "
+            "next application restart."
         )
         self.description.setWordWrap(True)
         self.description.setStyleSheet(
@@ -641,34 +646,80 @@ class LocalUsersSection(QWidget):
                 )
 
     def delete_user(self):
-        """Delete the selected user from persistent storage."""
+        """Delete a local user and restart if the current account was deleted."""
 
         index = self.get_selected_user_index()
 
         if index is None:
             return
 
-        username = self.users[index]["username"]
+        selected_user = self.users[index]
+        username = selected_user["username"]
 
-        if ask_yes_no(
+        deleting_self = selected_user["id"] == self.actor_id
+
+        if deleting_self:
+            confirmation_message = (
+                "You are about to delete your own Administrator account.\n\n"
+                "The remembered session will be removed and the application "
+                "will restart.\n\n"
+                "You will need to sign in again with another account."
+            )
+        else:
+            confirmation_message = (
+                f"Are you sure you want to delete '{username}'?"
+            )
+
+        if not ask_yes_no(
             self,
             "Delete User",
-            f"Are you sure you want to delete '{username}'?",
+            confirmation_message,
         ):
-            try:
-                self.user_manager.delete_user(self.actor_id, username)
-                self.load_users_from_manager()
+            return
 
-            except (ValueError, PermissionError) as error:
-                show_error(
+        try:
+            self_deleted = self.user_manager.delete_user(
+                self.actor_id,
+                username
+            )
+
+            if self_deleted:
+                show_info(
                     self,
-                    "User Deletion Error",
-                    str(error)
+                    "Account Deleted",
+                    "Your Administrator account was deleted successfully.\n\n"
+                    "The application will now restart. "
+                    "Please sign in with another account.",
                 )
 
-            except OSError as error:
-                show_error(
-                    self,
-                    "User Storage Error",
-                    f"Could not delete the user:\n{error}"
+                os.execv(
+                    sys.executable,
+                    [sys.executable] + sys.argv,
                 )
+
+            self.load_users_from_manager()
+
+        except SessionStoreError as error:
+            show_error(
+                self,
+                "Persistent Session Error",
+                "The remembered session could not be removed from "
+                "the operating-system credential store.\n\n"
+                f"Details: {error}\n\n"
+                "Your account was not deleted. "
+                "The current session will remain open.",
+            )
+
+        except (ValueError, PermissionError) as error:
+            show_error(
+                self,
+                "User Deletion Error",
+                str(error)
+            )
+
+        except OSError as error:
+            show_error(
+                self,
+                "User Storage Error",
+                f"Could not delete the user:\n{error}"
+            )

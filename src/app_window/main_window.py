@@ -124,6 +124,7 @@ class MainWindow(QMainWindow):
         self.status_bar = StatusBar(
             self.config,
             self.username,
+            self.role,
             self
         )
         self.main_layout.addWidget(self.status_bar)

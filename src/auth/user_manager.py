@@ -10,6 +10,7 @@ from argon2.exceptions import (
     VerifyMismatchError
 )
 from src.config import get_profiles
+from src.auth.session_manager import clear_persistent_session
 from src.storage import (
     ensure_config_dir,
     save_json,
@@ -566,17 +567,20 @@ class UserManager:
                 "Superadmin cannot be deleted through user administration"
             )
 
-        # Prevent users from deleting their own account
+        # Allow Administrators to delete their own account.
         if actor["id"] == target_user["id"]:
+            if actor["role"] == "Administrator":
+                return True
+
             raise PermissionError(
-                "Users cannot delete their own account"
+                "You cannot delete your own account"
             )
 
-        # Superadmin can delete Administrators and Viewers
+        # Superadmin can delete Administrators and Viewers.
         if actor["role"] == "Superadmin":
             return True
 
-        # Administrator can only delete Viewers
+        # Administrator can only delete Viewers and their own account.
         if actor["role"] == "Administrator":
             if target_user["role"] == "Viewer":
                 return True
@@ -585,7 +589,7 @@ class UserManager:
                 "Administrators cannot delete other Administrators"
             )
 
-        # Viewers cannot delete users
+        # Viewers cannot delete users.
         raise PermissionError(
             "You do not have permission to delete users"
         )
@@ -867,23 +871,26 @@ class UserManager:
 
     def delete_user(self, actor_id, username):
 
-        # Identify and validate actor
+        # Identify and validate actor.
         actor = self._get_actor(actor_id)
 
-        # Load current users
+        # Load current users.
         data = self.load_users()
         users = data["users"]
 
-        # Check that the target user exists
+        # Check that the target user exists.
         if username not in users:
             raise ValueError("User does not exist")
 
         user_data = users[username]
 
-        # Check deletion permissions
+        # Check deletion permissions.
         self._authorize_delete_user(actor, user_data)
 
-        # Prevent deleting the last active administrator
+        # Identify whether the actor is deleting their own account.
+        deleting_self = actor["id"] == user_data["id"]
+
+        # Prevent deleting the last active administrator.
         if (
             user_data.get("role") == "Administrator"
             and user_data.get("enabled", False)
@@ -893,11 +900,19 @@ class UserManager:
                 "Cannot delete the last active administrator"
             )
 
-        # Delete user
+        # Remove persistent login before deleting the account.
+        # If keyring cleanup fails, the account remains untouched.
+        if deleting_self:
+            clear_persistent_session()
+
+        # Delete user.
         del users[username]
 
-        # Persist changes
+        # Persist changes.
         self._save_data(data)
+
+        # Inform the interface whether the current account was deleted.
+        return deleting_self
 
     def _validate_assigned_profile(self, assigned_profile):
         if not isinstance(assigned_profile, str):
