@@ -359,8 +359,10 @@ class FFmpegThread(QThread):
     def stop(self):
         self.running = False
 
-        if self.process and self.process.poll() is None:
+        process = self.process
+
+        if process and process.poll() is None:
             try:
-                self.process.terminate()
-            except Exception:
+                process.terminate()
+            except OSError:
                 pass

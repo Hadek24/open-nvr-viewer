@@ -57,7 +57,9 @@ The profile test currently checks:
 * Psutil.
 * Cryptography for encrypted backups.
 * Keyring support for secure credential storage
-* FFmpeg libraries.
+* FFmpeg 5.0 or newer.
+* C++17 compiler, CMake 3.16 or newer, and pkg-config (required to build the Linux stream worker from source).
+* FFmpeg development libraries: libavformat, libavcodec, libavutil, and libswscale.
 * A compatible NVR/camera system providing RTSP streams
 
 ## Installation
@@ -81,8 +83,22 @@ cd open-nvr-viewer
 Install the required system packages:
 ```bash
 sudo apt update
-sudo apt install ffmpeg libxcb-cursor0 python3-pyqt6 python3-psutil python3-pyqt6.qtsvg python3-keyring python3-cryptography
+sudo apt install ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev cmake g++ pkg-config libxcb-cursor0 python3-pyqt6 python3-psutil python3-pyqt6.qtsvg python3-keyring python3-cryptography
 ```
+
+Build the native Linux stream worker:
+```bash
+cd native/linux/stream_worker
+cmake -S . -B build
+cmake --build build
+cd ../../..
+```
+
+The application expects the worker executable at:
+
+`native/linux/stream_worker/build/stream_worker`
+
+The worker must be built before launching the application from source. See `native/linux/stream_worker/README.md` for build details and validation procedures.
 
 Alternatively, install the Python dependencies using pip:
 ```bash
@@ -159,6 +175,18 @@ For example, on devices using this convention:
 The exact stream mapping depends on the NVR manufacturer and configuration.
 
 Make sure RTSP access is enabled on the NVR and that the configured account has permission to view the required channels.
+
+### RTSP transport security
+
+The Linux native stream worker prevents RTSP credentials from appearing
+in the worker process command-line arguments.
+
+However, standard RTSP connections (`rtsp://`) do not encrypt credentials
+or video traffic in transit. Use a trusted network, network segmentation,
+or a VPN when streams cross untrusted networks.
+
+Credentials remain in process memory while the stream is active and may
+be accessible to privileged users or debugging tools.
 
 ## Project Status
 
