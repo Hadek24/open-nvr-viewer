@@ -81,3 +81,8 @@ Thumbs.db
 # Passwords
 # ===============================
 secrets/
+
+# ===============================
+# Native build artifacts
+# ===============================
+native/stream_worker/build/
