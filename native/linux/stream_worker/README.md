@@ -1,13 +1,19 @@
-
-# ONV Stream Worker
+# ONV Linux Stream Worker
 
 ## Purpose
 
 `stream_worker` is a standalone RTSP decoding process designed to be
-launched and supervised by the Python application.
+launched and supervised by the Open NVR Viewer Python application.
 
 It uses FFmpeg libraries to decode video and writes raw RGB24 frames
 to standard output.
+
+The worker is responsible for:
+- RTSP connection and stream decoding.
+- RGB24 frame conversion.
+- Frame delivery through standard output.
+- Reporting status and errors through standard error.
+- Handling shutdown requests.
 
 The worker does not implement camera reconnection, GUI behavior,
 scheduling, or application-level camera lifecycle management.
@@ -16,7 +22,7 @@ Those responsibilities remain in the Python application.
 ## Project layout
 
 ```text
-include/stream_worker/  Shared module interfaces
+include/stream_worker/  Module interfaces
 src/main.cpp            Process entry point, signals and input validation
 src/input.cpp           Bounded standard-input reader
 src/frame_writer.cpp    Frame validation, RGB conversion and stdout delivery
@@ -35,19 +41,23 @@ tests/                  Independent Python test probes
   - libavutil
   - libswscale
 
-The current implementation uses POSIX APIs and has been tested on Linux.
-Windows portability has not yet been implemented or validated.
+The current implementation uses POSIX APIs and is intended for Linux.
+Windows requires a separate platform-specific implementation.
 
 ## Build (Linux)
 
-Run from the `native/stream_worker` directory:
+Run from the `native/linux/stream_worker` directory:
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ```
 
-The executable is created at `build/stream_worker`.
+The executable is created at:
+
+```text
+build/stream_worker
+```
 
 ## Input protocol
 
@@ -130,24 +140,25 @@ privileged process inspection, or debugging tools.
 FFmpeg logging is suppressed. Application diagnostics must never print
 the RTSP URL or password.
 
-## Validation status
+## Standalone validation status
 
 The modular implementation has been compiled and regression-tested.
 
 Completed checks include:
 
-- Input validation.
-- Successful and unsuccessful RTSP authentication.
+- Input validation and boundary values.
+- Successful RTSP authentication.
+- Unsuccessful RTSP authentication.
 - Exact frame-limit handling.
 - Continuous streaming.
-- Sustained memory usage monitoring.
+- Sustained streaming and memory usage monitoring.
 - Consumer backpressure.
 - Shutdown with a blocked consumer.
 - Detection of a closed stdout pipe.
 - RTSP connectivity loss.
 - Startup cancellation through SIGTERM.
 
-Pending validation:
+Pending standalone validation:
 
 - A real stream exceeding the configured resolution or pixel-count limits.
 - A natural finite-stream EOF test exercising decoder flushing.
@@ -155,10 +166,69 @@ Pending validation:
 The EOF test remains pending because the available NVR provides
 a continuously streaming source.
 
-## Integration status
+See `tests/README.md` for the test scripts and execution instructions.
 
-The worker remains an independent proof of concept.
+## Open NVR Viewer integration status
 
-Integration with the Python/PyQt6 application has not started.
-The Python application remains responsible for process supervision,
-camera lifecycle, reconnection and GUI behavior.
+The Linux worker has been integrated into the Python/PyQt6 application.
+
+The existing `FFmpegThread` interface and its public signals are retained.
+On Linux, the thread launches the native worker instead of launching
+the FFmpeg command-line executable.
+
+The RTSP URL is delivered to the worker through standard input.
+The worker executable is launched without credentials in its arguments.
+
+The Python application remains responsible for:
+- Camera lifecycle management.
+- Reconnection scheduling.
+- GUI updates and frame display.
+- Process supervision.
+
+The Windows implementation is not yet available. Windows currently
+uses the previous FFmpeg CLI path as a temporary fallback.
+
+### Application validation
+
+The following integration checks have been completed on Linux:
+
+- ONV starts successfully and restores its saved state.
+- Three simultaneous camera streams.
+- Individual camera stop without interrupting other streams.
+- Normal application shutdown and restart.
+- RTSP connectivity loss detection.
+- Automatic recovery after connectivity is restored.
+- Sustained three-camera operation for approximately 30 minutes.
+- Worker processes disappear when ONV is closed.
+- RTSP credentials are not visible in the worker or Python process arguments.
+
+### Observations
+
+The following observations have been recorded and are not currently
+classified as confirmed defects:
+
+- Occasional short playback stutters or jumps.
+- A small playback time offset compared with the previous application
+  installation.
+- A brief `Connected` indicator fluctuation after RTSP connectivity loss,
+  potentially related to buffered frames.
+- Increased CPU usage while decoding three HEVC 2560 x 1440 streams
+  inside a virtual machine with two CPU cores.
+
+The playback and CPU observations require further comparison on physical
+hardware before deciding whether application changes are necessary.
+
+A resource comparison between the VM with ONV closed and ONV running
+has also been captured for future reference.
+
+## Remaining work
+
+- Review Python process supervision, blocking reads and shutdown handling.
+- Implement and independently validate the Windows worker.
+- Integrate platform-specific worker selection into Python.
+- Validate the complete application on Windows.
+- Revisit performance observations on physical hardware.
+
+The Linux worker is considered functionally validated for the current
+integration, subject to the pending edge-case checks and Python lifecycle
+review described above.
