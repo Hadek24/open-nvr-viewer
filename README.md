@@ -2,7 +2,7 @@
 
 Open NVR Viewer is a lightweight desktop application for viewing RTSP camera streams from Network Video Recorders (NVRs). It provides a graphical interface for managing NVR profiles, selecting camera channels, and displaying multiple streams in a configurable grid.
 
-![Open NVR Viewer - Main View](docs/images/onv-main-view.jpg)
+![Open NVR Viewer - Main View](docs/images/onv-main-view.jpeg)
 
 ## What does it solve?
 
