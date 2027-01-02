@@ -1,9 +1,11 @@
-import select
+import ctypes
 import os
 import queue
 import re
+import select
 import subprocess
 import threading
+import uuid
 from pathlib import Path
 
 from PyQt6.QtCore import QThread, pyqtSignal
@@ -28,10 +30,14 @@ class FFmpegThread(QThread):
         self._stderr_queue = queue.Queue()
         self._stderr_thread = None
 
+        self._kernel32 = None
+        self._stop_event_handle = None
+        self._windows_event_lock = threading.Lock()
+
     def run(self):
         try:
             if os.name == "nt":
-                self._run_ffmpeg_cli()
+                self._run_windows_worker()
             elif os.name == "posix":
                 self._run_linux_worker()
             else:
@@ -49,7 +55,7 @@ class FFmpegThread(QThread):
             self._cleanup_process()
 
     # ---------------------------------------------------------
-    # Linux native worker
+    # Worker paths
     # ---------------------------------------------------------
 
     def _get_linux_worker_path(self):
@@ -63,6 +69,22 @@ class FFmpegThread(QThread):
             / "build"
             / "stream_worker"
         )
+
+    def _get_windows_worker_path(self):
+        project_root = Path(__file__).resolve().parents[2]
+
+        return (
+            project_root
+            / "native"
+            / "windows"
+            / "stream_worker"
+            / "build"
+            / "stream_worker.exe"
+        )
+
+    # ---------------------------------------------------------
+    # Linux native worker
+    # ---------------------------------------------------------
 
     def _run_linux_worker(self):
         worker_path = self._get_linux_worker_path()
@@ -127,6 +149,125 @@ class FFmpegThread(QThread):
             self.frame_ready.emit(image)
 
         self._finish_worker()
+
+    # ---------------------------------------------------------
+    # Windows native worker
+    # ---------------------------------------------------------
+
+    def _create_windows_stop_event(self):
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+        kernel32.CreateEventA.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_char_p
+        ]
+        kernel32.CreateEventA.restype = ctypes.c_void_p
+
+        kernel32.SetEvent.argtypes = [ctypes.c_void_p]
+        kernel32.SetEvent.restype = ctypes.c_int
+
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+
+        event_name = (
+            f"Local\\ONV_StreamWorker_{os.getpid()}_{uuid.uuid4().hex}"
+        )
+        event_handle = kernel32.CreateEventA(
+            None,
+            True,
+            False,
+            event_name.encode("ascii")
+        )
+
+        if not event_handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+        with self._windows_event_lock:
+            self._kernel32 = kernel32
+            self._stop_event_handle = event_handle
+
+        return event_name
+
+    def _signal_windows_stop(self):
+        with self._windows_event_lock:
+            if self._kernel32 and self._stop_event_handle:
+                self._kernel32.SetEvent(self._stop_event_handle)
+
+    def _close_windows_stop_event(self):
+        with self._windows_event_lock:
+            if self._kernel32 and self._stop_event_handle:
+                self._kernel32.CloseHandle(self._stop_event_handle)
+                self._stop_event_handle = None
+
+    def _run_windows_worker(self):
+        worker_path = self._get_windows_worker_path()
+
+        if not worker_path.is_file():
+            raise FileNotFoundError(
+                f"Windows stream worker not found: {worker_path}"
+            )
+
+        if not self.running:
+            return
+
+        event_name = self._create_windows_stop_event()
+
+        self.process = subprocess.Popen(
+            [str(worker_path), event_name],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0
+        )
+
+        self._start_stderr_reader()
+
+        try:
+            self.process.stdin.write(
+                f"{self.url}\n0\n".encode("utf-8")
+            )
+            self.process.stdin.flush()
+        finally:
+            self.process.stdin.close()
+
+        frame_size = self._wait_for_frame_size()
+
+        if frame_size is None:
+            self._finish_worker()
+            return
+
+        width, height = frame_size
+        frame_bytes = width * height * 3
+
+        first_frame = True
+
+        while self.running:
+            data = self._read_exactly(frame_bytes)
+
+            if data is None:
+                break
+
+            image = QImage(
+                data,
+                width,
+                height,
+                width * 3,
+                QImage.Format.Format_RGB888
+            ).copy()
+
+            if first_frame:
+                self.stream_ready.emit()
+                first_frame = False
+
+            self.frame_ready.emit(image)
+
+        self._finish_worker()
+
+    # ---------------------------------------------------------
+    # Worker communication
+    # ---------------------------------------------------------
 
     def _start_stderr_reader(self):
         def read_stderr():
@@ -213,6 +354,10 @@ class FFmpegThread(QThread):
 
         return None
 
+    # ---------------------------------------------------------
+    # Process lifecycle and diagnostics
+    # --------------------------------------------------------- 
+
     def _finish_worker(self):
         if not self.process:
             return
@@ -222,7 +367,10 @@ class FFmpegThread(QThread):
                 self.process.wait(timeout=3)
 
             except subprocess.TimeoutExpired:
-                self.process.terminate()
+                if os.name == "nt":
+                    self._signal_windows_stop()
+                else:
+                    self.process.terminate()
 
                 try:
                     self.process.wait(timeout=2)
@@ -271,80 +419,20 @@ class FFmpegThread(QThread):
             )
             self.stream_error.emit()
 
-    # ---------------------------------------------------------
-    # Windows / temporary FFmpeg CLI implementation
-    # ---------------------------------------------------------
-
-    def _run_ffmpeg_cli(self):
-        frame_size = self.width * self.height * 3
-
-        self.process = subprocess.Popen(
-            [
-                "ffmpeg",
-                "-rtsp_transport", "tcp",
-                "-loglevel", "error",
-                "-i", self.url,
-                "-an",
-                "-f", "rawvideo",
-                "-pix_fmt", "rgb24",
-                "pipe:1"
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
-        )
-
-        first_frame = True
-
-        while self.running:
-            data = self._read_exactly(frame_size)
-
-            if not data:
-                break
-
-            image = QImage(
-                data,
-                self.width,
-                self.height,
-                self.width * 3,
-                QImage.Format.Format_RGB888
-            ).copy()
-
-            if first_frame:
-                self.stream_ready.emit()
-                first_frame = False
-
-            self.frame_ready.emit(image)
-
-        if self.process:
-            return_code = self.process.wait()
-
-            if self.running:
-                error = self.process.stderr.read().decode(
-                    "utf-8", errors="replace"
-                ).strip()
-
-                print(
-                    f"FFmpeg terminó con código {return_code}: "
-                    f"{error or 'sin mensaje de error'}"
-                )
-
-                self.stream_error.emit()
-
-    # ---------------------------------------------------------
-    # Process lifecycle
-    # ---------------------------------------------------------
-
     def _cleanup_process(self):
         if self.process:
             if self.process.poll() is None:
-                self.process.kill()
+                if os.name == "nt":
+                    self._signal_windows_stop()
 
-            try:
-                self.process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
+                    try:
+                        self.process.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        self.process.kill()
+                        self.process.wait()
+                else:
+                    self.process.kill()
+                    self.process.wait()
 
             for pipe in (
                 self.process.stdin,
@@ -356,13 +444,18 @@ class FFmpegThread(QThread):
 
             self.process = None
 
+        self._close_windows_stop_event()
+
     def stop(self):
         self.running = False
 
         process = self.process
 
         if process and process.poll() is None:
-            try:
-                process.terminate()
-            except OSError:
-                pass
+            if os.name == "nt":
+                self._signal_windows_stop()
+            else:
+                try:
+                    process.terminate()
+                except OSError:
+                    pass

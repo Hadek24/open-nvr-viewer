@@ -2,6 +2,8 @@
 
 Open NVR Viewer is a lightweight desktop application for viewing RTSP camera streams from Network Video Recorders (NVRs). It provides a graphical interface for managing NVR profiles, selecting camera channels, and displaying multiple streams in a configurable grid.
 
+![Open NVR Viewer - Main View](docs/images/onv-main-view.jpg)
+
 ## What does it solve?
 
 The project began as a personal laboratory initiative to replace a complex video surveillance client with a simpler application, focusing on the features actually needed for daily monitoring. Additionally, the original application lacked a version compatible with Linux.
@@ -20,19 +22,26 @@ The project began as a personal laboratory initiative to replace a complex video
 * Monitor application resource usage through the status bar.
 * Support for drag and drop of camera streams on the grid layouts.
 
-### NVR configuration and profiles
+### NVR profiles and configuration
 
-* The configuration workflow is managed through the graphical interface.
 * Create, edit, activate, and delete NVR profiles.
 * Configure the NVR address, port, username, password, and channel count.
-* Select between multiple saved NVR profiles.
 * Assign an RTSP URL template to each NVR profile.
 * Manage custom RTSP templates from Configuration > RTSP; built-in generic examples are not guaranteed to work with every NVR.
-* Keep profiles and RTSP templates together in config.json so encrypted backups include both. 
 * Confirm passwords when creating or changing profile credentials.
 * Create and delete the configuration file from the application.
 * Check whether a configuration file exists and open its containing directory.
 * Start the application without an existing configuration file.
+
+### User management
+
+* Create and manage local application users.
+* Support role-based access with Superadmin, Administrator, and Viewer roles.
+* Assign an NVR profile to each Administrator and Viewer account.
+* Allow users to switch between their assigned NVR profiles while preserving their individual profile selections and application state.
+* Protect user passwords using Argon2 password hashing.
+* Support persistent sessions through the operating system's credential storage.
+* Allow users to log in and switch between local accounts.
 
 ### Configuration backup and restoration
 
@@ -51,22 +60,34 @@ The profile test currently checks:
 
 ## Requirements
 
-* Linux
+* Linux or Windows 10 or later.
 * Python 3.10 or later.
-* PyQt6
-* Psutil.
-* Cryptography for encrypted backups.
-* Keyring support for secure credential storage
-* FFmpeg 5.0 or newer.
-* C++17 compiler, CMake 3.16 or newer, and pkg-config (required to build the Linux stream worker from source).
-* FFmpeg development libraries: libavformat, libavcodec, libavutil, and libswscale.
-* A compatible NVR/camera system providing RTSP streams
+* Python packages: PyQt6, psutil, keyring, cryptography, and argon2-cffi (see `requirements.txt`).
+* A compatible NVR/camera system providing RTSP streams.
+
+### Building native stream workers from source
+
+The following development tools and libraries are required when building the native workers manually:
+
+* FFmpeg 5.0 or newer development libraries: libavformat, libavcodec, libavutil, and libswscale.
+* A C++17-compatible compiler.
+* CMake 3.16 or newer.
+* pkg-config.
+
+### Credential storage
+
+A working credential store supported by Python's keyring library is required:
+
+* **Windows:** Windows Credential Manager.
+* **Linux:** A Secret Service provider such as GNOME Keyring or KWallet, available in the user session.
 
 ## Installation
 
+### Linux installation
+
 ### Option 1: Download a release
 
-Download the Linux release package from the GitHub Releases page.
+Download the release package from the GitHub Releases page.
 
 Extract the ZIP archive and launch the packaged application using the instructions provided with the release.
 
@@ -110,6 +131,91 @@ Launch the application:
 python3 main.py
 ```
 Depending on your Linux distribution, you may need to install additional system libraries required by PyQt6.
+
+### Windows installation
+
+The Windows native stream worker can be built using MSYS2 with the UCRT64 environment.
+
+#### 1. Install prerequisites
+
+Install Python 3.10 or later and Git for Windows.
+
+Download and install MSYS2 from its official website:
+
+https://www.msys2.org/
+
+After installation, open the **MSYS2 UCRT64** terminal and update the package database and installed packages:
+
+```bash
+pacman -Syu
+```
+
+If the terminal asks you to close and reopen it, do so and run the update command again if necessary.
+
+#### 2. Install build dependencies
+
+From the MSYS2 UCRT64 terminal, install the required development tools and FFmpeg libraries:
+
+```bash
+pacman -S --needed \
+    mingw-w64-ucrt-x86_64-toolchain \
+    mingw-w64-ucrt-x86_64-cmake \
+    mingw-w64-ucrt-x86_64-ninja \
+    mingw-w64-ucrt-x86_64-pkgconf \
+    mingw-w64-ucrt-x86_64-ffmpeg
+```
+
+#### 3. Build the Windows stream worker
+
+Clone the repository if you have not already done so, then navigate to the Windows worker directory using the MSYS2 UCRT64 terminal.
+
+For example:
+
+```bash
+cd /c/path/to/open-nvr-viewer/native/windows/stream_worker
+```
+
+Configure the project with CMake:
+
+```bash
+cmake -S . -B build -G Ninja
+```
+
+Compile the worker:
+
+```bash
+cmake --build build
+```
+
+The resulting executable will be located at:
+
+```text
+native/windows/stream_worker/build/stream_worker.exe
+```
+
+#### 4. Install Python dependencies and run the application
+
+Open PowerShell and navigate to the repository root directory.
+
+Install the Python dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Before launching the application, make sure the MSYS2 UCRT64 runtime libraries are available in the process PATH. If necessary, add them for the current PowerShell session:
+
+```powershell
+$env:Path = "C:\msys64\ucrt64\bin;$env:Path"
+```
+
+This does not modify the system-wide PATH.
+
+Launch the application:
+
+```powershell
+python main.py
+```
 
 ## First-time setup
 
@@ -178,26 +284,34 @@ Make sure RTSP access is enabled on the NVR and that the configured account has 
 
 ### RTSP transport security
 
-The Linux native stream worker prevents RTSP credentials from appearing
-in the worker process command-line arguments.
+Open NVR Viewer uses native platform-specific stream workers to handle RTSP connections.
 
-However, standard RTSP connections (`rtsp://`) do not encrypt credentials
-or video traffic in transit. Use a trusted network, network segmentation,
-or a VPN when streams cross untrusted networks.
+The Linux and Windows workers receive RTSP URLs through standard input rather than command-line arguments, preventing credentials from appearing in the worker process command line.
 
-Credentials remain in process memory while the stream is active and may
-be accessible to privileged users or debugging tools.
+The workers decode video frames in a separate process and send the resulting frame data to the Python application through standard output. Diagnostic messages are sent through standard error.
+
+However, standard RTSP connections (rtsp://) do not encrypt credentials or video traffic in transit. Use a trusted network, network segmentation, or a VPN when streams cross untrusted networks.
+
+Credentials remain in process memory while the stream is active and may be accessible to privileged users or debugging tools.
 
 ## Project Status
 
 Open NVR Viewer is an actively developed personal project. The application is intended to provide a straightforward way to monitor NVR camera streams and manage connection profiles through a desktop interface.
+
+## Platform support
+
+Open NVR Viewer is developed primarily on Linux and includes native stream workers for Linux and Windows.
+
+* **Linux:** The application and native stream worker have been tested in the development environment.
+* **Windows:** Initial application integration and native stream worker functionality have been tested on Windows 10. Further compatibility and stability testing is ongoing.
+
+The native stream workers are platform-specific and are built separately for each operating system.
 
 ## Known limitations
 
 * Compatibility with direct IP cameras that do not use this path has not been fully tested.
 * Connectivity tests currently cover ping and TCP port reachability only.
 * Successful ping or TCP connectivity does not guarantee that RTSP authentication or video playback will work.
-* The application has primarily been developed for Linux. Other platforms may require additional testing.
 * The Playback tab is present but not implemented yet.
 
 ## License

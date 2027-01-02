@@ -15,6 +15,7 @@ from src.auth.session_manager import (
 
 def main():
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     app.setWindowIcon(QIcon(resource_path("resources/app_icon.png")))
 
     try:
